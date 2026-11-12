@@ -266,7 +266,7 @@ class Agent:
         vol_anode = cell["anode"]["solution"].get("volume_L", 1.0)
         vol_cathode = cell["cathode"]["solution"].get("volume_L", 1.0)
 
-        def solve_chamber(side_name: str, side_potential: float, current_moles: dict, volume_L: float):
+        def solve_chamber(side_name: str, side_potential: float, current_moles: dict, volume_L: float, warm_n: np.ndarray | None = None):
             """Рассчитывает равновесие, выбирает реакцию и применяет Фарадей на один шаг."""
             from .parser.formula import parse_formula
             from .search.rules import Reagent
@@ -276,20 +276,30 @@ class Agent:
             from .thermo.gibbs import dGf_T
             from .thermo.activity import make_gamma_fn
             
-
+            def get_phase(formula: str) -> str:
+                """Определяет фазу вида: газ, твердое тело или раствор."""
+                if formula in ("Cl2", "H2", "O2"):
+                    return "g"
+                if formula in ("Cu", "Zn", "Fe", "Ag", "Au", "Pt"):
+                    return "s"
+                sp_db = self.db.find_formula(formula)
+                if sp_db:
+                    return sp_db[0].phase
+                return "aq"
+            
             reagents_list = [
-                Reagent(f, parse_formula(f), m, "aq")
+                Reagent(f, parse_formula(f), m, get_phase(f))
                 for f, m in current_moles.items() if m > 1e-9
             ]
-
+            
             ctx = RuleContext(T=T, aqueous=True, reagents=reagents_list, volume_L=volume_L,
                             voltage_V=abs(side_potential))
             rules = evaluate(ctx, set())
             resolver = EnergyResolver.from_request(self.db, {}, [
-                {"formula": f, "moles": m, "phase": "aq"} for f, m in current_moles.items()
+                {"formula": f, "moles": m, "phase": get_phase(f)} for f, m in current_moles.items()
             ], "auto")
             all_species = resolver.apply(self.db.species, True)
-
+            
             formulas_key = frozenset(current_moles.keys())
             if formulas_key not in system_cache:
                 system_cache[formulas_key] = build_system(
@@ -297,30 +307,50 @@ class Agent:
                     water_kg=volume_L, rules=rules
                 )
             sys_chamber = system_cache[formulas_key]
-
+            
             if not sys_chamber.species:
-                return None, False, None, None, {}
-
+                return None, False, None, None, {}, None
+            
             g0_init = np.array([dGf_T(s, T)[0] / (R * T) for s in sys_chamber.species])
             charges_init = np.array([s.charge for s in sys_chamber.species])
-
-            n_eq_init, _, ok_init = solve_kkt(
-                sys_chamber.A, sys_chamber.b, g0_init, charges_init,
-                phi=0.0, T=T, kinds=sys_chamber.kinds,
-                charge_col=sys_chamber.charge_col, gamma_fn=None, max_iter=50
-            )
+            
+            # Создаем вектор начального приближения из накопленного состояния
+            n_warm = np.zeros(len(sys_chamber.species))
+            if warm_n is not None and len(warm_n) == len(sys_chamber.species):
+                n_warm = warm_n.copy()
+            else:
+                for i, s in enumerate(sys_chamber.species):
+                    n_warm[i] = current_moles.get(s.formula, 0.0)
+            
+            # Первый вызов solve_kkt с warm start
+            try:
+                n_eq_init, _, ok_init = solve_kkt(
+                    sys_chamber.A, sys_chamber.b, g0_init, charges_init,
+                    phi=0.0, T=T, kinds=sys_chamber.kinds,
+                    charge_col=sys_chamber.charge_col, gamma_fn=None, max_iter=50,
+                    warm=n_warm
+                )
+            except TypeError:
+                # solve_kkt не поддерживает warm, вызываем без него
+                n_eq_init, _, ok_init = solve_kkt(
+                    sys_chamber.A, sys_chamber.b, g0_init, charges_init,
+                    phi=0.0, T=T, kinds=sys_chamber.kinds,
+                    charge_col=sys_chamber.charge_col, gamma_fn=None, max_iter=50
+                )
+            
             if n_eq_init is None:
-                return None, False, None, None, {}
-
+                return None, False, None, None, {}, None
+            
             concentrations = {s.formula: float(n_eq_init[i]) / volume_L
                             for i, s in enumerate(sys_chamber.species) if float(n_eq_init[i]) > 1e-9}
-
+            
             dominant = select_dominant_reaction(
                 self.db, U=abs(side_potential), concentrations=concentrations, T=T, side=side_name
             )
+            
             if dominant is None:
-                return n_eq_init, ok_init, sys_chamber, None, concentrations
-
+                return n_eq_init, ok_init, sys_chamber, None, concentrations, n_eq_init
+            
             # Добавляем продукты, если их нет в системе
             for p_formula in [dominant["ox"], dominant["red"]]:
                 p_key = parse_formula(p_formula).key
@@ -329,7 +359,7 @@ class Agent:
                     sp_db = self.db.find_formula(p_formula)
                     phase = sp_db[0].phase if sp_db else ("g" if p_formula in ("H2", "O2", "Cl2") else "aq")
                     reagents_list.append(Reagent(p_formula, parse_formula(p_formula), 0.0, phase))
-
+            
             # Добавляем OH⁻/H⁺/H2O для реакций разложения воды
             if side_name == "cathode" and dominant["red"] == "H2":
                 for extra in ["OH-", "H2O"]:
@@ -337,13 +367,14 @@ class Agent:
                         sp_db = self.db.find_formula(extra)
                         phase = sp_db[0].phase if sp_db else ("l" if extra == "H2O" else "aq")
                         reagents_list.append(Reagent(extra, parse_formula(extra), 0.0, phase))
+            
             if side_name == "anode" and dominant["ox"] == "O2":
                 for extra in ["H+", "H2O"]:
                     if extra not in [s.formula for s in sys_chamber.species]:
                         sp_db = self.db.find_formula(extra)
                         phase = sp_db[0].phase if sp_db else ("l" if extra == "H2O" else "aq")
                         reagents_list.append(Reagent(extra, parse_formula(extra), 0.0, phase))
-
+            
             # Пересобираем систему, если добавили новые виды
             new_formulas_key = frozenset(r.formula for r in reagents_list)
             if new_formulas_key not in system_cache:
@@ -352,33 +383,38 @@ class Agent:
                     water_kg=volume_L, rules=rules
                 )
             sys_chamber = system_cache[new_formulas_key]
-
+            
             g0 = np.array([dGf_T(s, T)[0] / (R * T) for s in sys_chamber.species])
             charges = np.array([s.charge for s in sys_chamber.species])
+            
             n_eq, lam, ok = solve_kkt(
                 sys_chamber.A, sys_chamber.b, g0, charges,
                 phi=0.0, T=T, kinds=sys_chamber.kinds,
                 charge_col=sys_chamber.charge_col, gamma_fn=None, max_iter=50
             )
+            
             if n_eq is None:
-                return None, False, sys_chamber, dominant, concentrations
+                return None, False, sys_chamber, dominant, concentrations, None
+            
+            # Применяем закон Фарадея к n_eq_init (равновесие до электрохимии)
+            n_final = np.zeros(len(sys_chamber.species))
+            for i, s in enumerate(sys_chamber.species):
+                n_final[i] = current_moles.get(s.formula, 0.0)
 
-            # Применяем закон Фарадея на шаг dt
-            n_final = n_eq.copy()
             ox_idx = next((i for i, s in enumerate(sys_chamber.species) if s.formula == dominant["ox"]), None)
             red_idx = next((i for i, s in enumerate(sys_chamber.species) if s.formula == dominant["red"]), None)
             h2o_idx = next((i for i, s in enumerate(sys_chamber.species)
-                            if s.formula == "H2O" and s.phase == "l"), None)
+                if s.formula == "H2O" and s.phase == "l"), None)
             oh_idx = next((i for i, s in enumerate(sys_chamber.species)
-                        if s.formula == "OH-" and s.phase == "aq"), None)
+                if s.formula == "OH-" and s.phase == "aq"), None)
             h_idx = next((i for i, s in enumerate(sys_chamber.species)
-                        if s.formula == "H+" and s.phase == "aq"), None)
-
+                if s.formula == "H+" and s.phase == "aq"), None)
+            
             n_e = dominant["n"]
             xi = max_electrons_per_step / n_e
-
+            
             if side_name == "anode" and red_idx is not None:
-                max_xi = float(n_eq[red_idx])
+                max_xi = float(n_eq_init[red_idx])
                 xi = min(xi, max_xi)
                 n_final[red_idx] = max(0, n_final[red_idx] - xi)
                 if ox_idx is not None:
@@ -388,7 +424,7 @@ class Agent:
                         n_final[h_idx] += 4 * xi
                     if h2o_idx is not None:
                         n_final[h2o_idx] -= 2 * xi
-
+            
             elif side_name == "cathode":
                 if dominant["red"] == "H2":
                     if h2o_idx is not None:
@@ -400,62 +436,111 @@ class Agent:
                     if h2o_idx is not None:
                         n_final[h2o_idx] -= 2 * xi
                 elif ox_idx is not None:
-                    max_xi = float(n_eq[ox_idx])
+                    max_xi = float(n_eq_init[ox_idx])
                     xi = min(xi, max_xi)
                     n_final[ox_idx] = max(0, n_final[ox_idx] - xi)
                     if red_idx is not None:
                         n_final[red_idx] += xi
-
-            sys_chamber.initial = n_eq
-            return n_final, True, sys_chamber, dominant, concentrations
-
+            
+            sys_chamber.initial = n_eq_init
+            return n_final, True, sys_chamber, dominant, concentrations, n_eq_init
+        
         t = 0.0
         step = 0
         total_electrons = 0.0
         last_dominant_an = None
         last_dominant_cat = None
         dt_adaptive = dt
+        warm_anode = None
+        warm_cathode = None
 
         while t < duration_s:
             current_dt = min(dt_adaptive, duration_s - t)
-
             if mode == "galvanostatic":
                 I = current_density * area
                 max_electrons_per_step = (I * current_dt) / F_CONST
             else:
                 I = 100 * area
                 max_electrons_per_step = (I * current_dt) / F_CONST
+            
+            n_anode, ok_anode, sys_anode, dom_an, _, warm_anode = solve_chamber(
+                "anode", -U, moles_anode, vol_anode, warm_anode)
+            n_cathode, ok_cathode, sys_cathode, dom_cat, _, warm_cathode = solve_chamber(
+                "cathode", U, moles_cathode, vol_cathode, warm_cathode)
 
-            n_anode, ok_anode, sys_anode, dom_an, conc_an = solve_chamber(
-                "anode", -U, moles_anode, vol_anode)
-            n_cathode, ok_cathode, sys_cathode, dom_cat, conc_cat = solve_chamber(
-                "cathode", U, moles_cathode, vol_cathode)
-
+            if step < 5:  # Только первые 5 шагов
+                print(f"\n=== ШАГ {step+1} ===")
+                print(f"ДО сохранения: moles_anode['Cl2'] = {moles_anode.get('Cl2', 0.0):.6e}")
+                print(f"n_anode type: {type(n_anode)}, ok_anode: {ok_anode}")
+                if n_anode is not None and sys_anode is not None:
+                    ox_idx = next((i for i, s in enumerate(sys_anode.species) if s.formula == "Cl2"), None)
+                    if ox_idx is not None:
+                        print(f"n_anode[Cl2_idx={ox_idx}] = {float(n_anode[ox_idx]):.6e}")
+                print(f"moles_anode keys: {list(moles_anode.keys())}")
+            
             if not ok_anode or not ok_cathode:
                 warnings.append(f"Равновесие не достигнуто на шаге t={t:.1f} с. Остановка.")
                 break
-
+            
             if dom_an is not None:
                 last_dominant_an = dom_an
             if dom_cat is not None:
                 last_dominant_cat = dom_cat
-
+            
+            # Сохраняем продукты электролиза, накапливая их между шагами
             if n_anode is not None and sys_anode is not None:
                 for i, s in enumerate(sys_anode.species):
-                    if s.formula in moles_anode or float(n_anode[i]) > 1e-9:
-                        moles_anode[s.formula] = max(0.0, float(n_anode[i]))
+                    val = float(n_anode[i])
+                    if val > 1e-9:
+                        sp_db = self.db.find_formula(s.formula)
+                        phase = sp_db[0].phase if sp_db else "aq"
+                        if phase in ("g", "s"):
+                            old_val = moles_anode.get(s.formula, 0.0)
+                            moles_anode[s.formula] = old_val + val
+                        else:
+                            moles_anode[s.formula] = max(moles_anode.get(s.formula, 0.0), val)
 
+            if step < 5:
+                print(f"ПОСЛЕ сохранения: moles_anode['Cl2'] = {moles_anode.get('Cl2', 0.0):.6e}")
+                print(f"=" * 50)
+            
             if n_cathode is not None and sys_cathode is not None:
                 for i, s in enumerate(sys_cathode.species):
-                    if s.formula in moles_cathode or float(n_cathode[i]) > 1e-9:
-                        moles_cathode[s.formula] = max(0.0, float(n_cathode[i]))
+                    val = float(n_cathode[i])
+                    if val > 1e-9:
+                        sp_db = self.db.find_formula(s.formula)
+                        phase = sp_db[0].phase if sp_db else "aq"
+                        if phase in ("g", "s"):
+                            old_val = moles_cathode.get(s.formula, 0.0)
+                            moles_cathode[s.formula] = old_val + val
+                        else:
+                            moles_cathode[s.formula] = max(moles_cathode.get(s.formula, 0.0), val)
+
+            
 
             total_electrons += max_electrons_per_step
-
+            
             # Мембранный транспорт
-            conc_an_m3 = {f: (m / vol_anode) * 1000 for f, m in moles_anode.items() if m > 1e-9}
-            conc_cat_m3 = {f: (m / vol_cathode) * 1000 for f, m in moles_cathode.items() if m > 1e-9}
-
+            conc_an_m3 = {}
+            for f, m in moles_anode.items():
+                if m <= 1e-9:
+                    continue
+                sp_db = self.db.find_formula(f)
+                phase = sp_db[0].phase if sp_db else "aq"
+                if phase in ("g", "s"):
+                    continue
+                conc_an_m3[f] = (m / vol_anode) * 1000
+            
+            conc_cat_m3 = {}
+            for f, m in moles_cathode.items():
+                if m <= 1e-9:
+                    continue
+                sp_db = self.db.find_formula(f)
+                phase = sp_db[0].phase if sp_db else "aq"
+                if phase in ("g", "s"):
+                    continue
+                conc_cat_m3[f] = (m / vol_cathode) * 1000
+            
             charges_dict = {}
             for f in set(conc_an_m3.keys()) | set(conc_cat_m3.keys()):
                 try:
@@ -463,19 +548,28 @@ class Agent:
                     charges_dict[f] = comp.charge
                 except Exception:
                     charges_dict[f] = 0
-
+            
             delta_phi = -U - U
-
+            
             new_conc_an_m3, new_conc_cat_m3, ion_transfers = update_chambers(
                 conc_an_m3, conc_cat_m3, charges_dict, delta_phi, T, membrane, current_dt,
                 vol_anode * 1e-3, vol_cathode * 1e-3
             )
-
-            for f in list(moles_anode.keys()):
-                moles_anode[f] = max(0.0, new_conc_an_m3.get(f, 0.0) * vol_anode / 1000)
-            for f in list(moles_cathode.keys()):
-                moles_cathode[f] = max(0.0, new_conc_cat_m3.get(f, 0.0) * vol_cathode / 1000)
-
+            
+            for f, new_conc in new_conc_an_m3.items():
+                sp_db = self.db.find_formula(f)
+                phase = sp_db[0].phase if sp_db else "aq"
+                if phase in ("g", "s"):
+                    continue
+                moles_anode[f] = max(0.0, new_conc * vol_anode / 1000)
+            
+            for f, new_conc in new_conc_cat_m3.items():
+                sp_db = self.db.find_formula(f)
+                phase = sp_db[0].phase if sp_db else "aq"
+                if phase in ("g", "s"):
+                    continue
+                moles_cathode[f] = max(0.0, new_conc * vol_cathode / 1000)
+            
             # Адаптивный шаг
             if step > 1 and len(history) >= 2:
                 prev = history[-2]
@@ -483,7 +577,7 @@ class Agent:
                 delta_an = sum(abs(curr["anode_moles"].get(f, 0) - prev["anode_moles"].get(f, 0))
                             for f in set(list(curr["anode_moles"].keys()) + list(prev["anode_moles"].keys())))
                 delta_cat = sum(abs(curr["cathode_moles"].get(f, 0) - prev["cathode_moles"].get(f, 0))
-                                for f in set(list(curr["cathode_moles"].keys()) + list(prev["cathode_moles"].keys())))
+                            for f in set(list(curr["cathode_moles"].keys()) + list(prev["cathode_moles"].keys())))
                 total_moles = sum(moles_anode.values()) + sum(moles_cathode.values())
                 if total_moles > 1e-9:
                     rel_change = (delta_an + delta_cat) / total_moles
@@ -491,7 +585,7 @@ class Agent:
                         dt_adaptive = min(dt_adaptive * 1.5, duration_s / 10.0)
                     elif rel_change > 0.01:
                         dt_adaptive = max(dt_adaptive * 0.7, 1.0)
-
+            
             step += 1
             if step % history_stride == 0 or t + current_dt >= duration_s:
                 history.append({
@@ -505,7 +599,7 @@ class Agent:
                     "cathode_moles": {f: round(m, 6) for f, m in moles_cathode.items() if m > 1e-6},
                     "transferred_ions": {f: round(n, 6) for f, n in ion_transfers.items() if abs(n) > 1e-6}
                 })
-
+            
             t += current_dt
 
         def summarize(moles_dict):
@@ -537,7 +631,7 @@ class Agent:
             },
             "dynamics": {
                 "total_duration_s": duration_s,
-                "total_electrons_mol": round(total_electrons, 4),
+                "total_electrons_mol": round(total_electrons, 6),
                 "time_steps": len(history),
                 "profile": history
             },
