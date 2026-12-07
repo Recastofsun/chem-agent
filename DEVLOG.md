@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 # DEVLOG.md — дневник разработки chem-agent
 
 Хронология важных решений, проблем и их решений. В отличие от CHANGELOG (что
@@ -940,5 +939,4 @@ feat(ui): end-to-end predict flow + constructor screen
 
 ---
 
->>>>>>> dev
 *Дневник будет обновляться по мере разработки.*
