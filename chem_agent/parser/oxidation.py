@@ -35,6 +35,11 @@ def oxidation_states(elements: tuple[tuple[str, float], ...], charge: int = 0) -
             fixed[e] = -1 if only_metals_besides_h else 1
         elif e == "O":
             fixed[e] = -2
+    # цианид-лиганд CN-: C +2, N -3 (K4[Fe(CN)6], Fe(CN)6-3, Ag(CN)2-; W-15). Иначе у комплекса два
+    # неизвестных (металл и C/N) и разбор не удавался
+    if "C" in els and "N" in els and els["C"] == els["N"] and not set(els) & {"O", "S"}:
+        fixed.setdefault("C", 2)
+        fixed.setdefault("N", -3)
     unknown = [e for e in els if e not in fixed]
 
     def solve(fx: dict[str, float], unk: list[str]) -> dict[str, float] | None:

@@ -1,6 +1,15 @@
-"""Kinetic rule engine (rules.yaml): redox decoupling, forbidden new species, inert reagents."""
+"""Kinetic rule engine: redox decoupling, forbidden new species, inert reagents.
+
+Источники правил (W-03):
+  rules.yaml - 5-7 фундаментальных правил;
+  crc.db, kinetic_barriers - остальные, с энергией активации Ea. Правило действует, если его условия
+  выполнены и реакция кинетически заторможена: по Эйрингу период полупревращения при T дольше 1 ч.
+  Ea = NULL - правило селективности без температурного порога.
+"""
 from __future__ import annotations
 
+import json
+import math
 from dataclasses import dataclass, field
 from functools import lru_cache
 
@@ -16,6 +25,22 @@ WATER_REDUCERS = ALKALI | {"Ca", "Sr", "Ba"}
 AMPHOTERIC = {"Al", "Zn", "Be", "Sn", "Pb", "Ga"}
 ACTIVE_METALS = {"Mg", "Zn", "Al", "Fe", "Mn"}
 STRONG_BASE_METALS = ALKALI | {"Ca", "Sr", "Ba"}
+# Газовые пары, реагирующие без поджига
+SPONTANEOUS_GAS_PAIRS = ({"NH3", "HCl"}, {"NH3", "HBr"}, {"NH3", "HI"}, {"NO", "O2"})
+
+KB_OVER_H = 1.380649e-23 / 6.62607015e-34  # 1/(с K)
+R_J = 8.314462618
+HALF_LIFE_LIMIT_S = 3600.0  # реакция "не идет", если полупревращение дольше 1 ч
+
+
+def eyring_half_life(Ea_kJ: float, T: float) -> float:
+    """Период полупревращения (с) для реакции первого порядка с барьером Ea по Эйрингу."""
+    k = KB_OVER_H * T * math.exp(-Ea_kJ * 1000.0 / (R_J * T))
+    return math.log(2) / k if k > 0 else math.inf
+
+
+def kinetically_blocked(Ea_kJ: float | None, T: float) -> bool:
+    return Ea_kJ is None or eyring_half_life(Ea_kJ, T) > HALF_LIFE_LIMIT_S
 
 
 @dataclass
@@ -35,6 +60,8 @@ class RuleContext:
     atmosphere_species: list[Composition] = field(default_factory=list)
     open_system: bool = False  # <-- ДОБАВЛЕНО ДЛЯ h054
     voltage_V: float = 0.0
+    catalyst: bool = False
+    initiated: bool = False  # внешний инициатор цепи: свет (W-05), искра
 
     def elements(self) -> set[str]:
         els = {e for r in self.reagents for e, _ in r.comp.elements}
@@ -91,7 +118,12 @@ class RuleContext:
     @staticmethod
     def is_organic(c: Composition) -> bool:
         from .hypotheses import is_organic as _org
-        return _org(c.as_dict)
+        els = c.as_dict
+        if _org(els):
+            return True
+        # соль органической кислоты (CH3COONa, C6H5ONa): органика по аниону. Без H - не органика
+        # (K4[Fe(CN)6], Na2C2O4)
+        return "H" in els and any(is_metal(e) for e in els) and _org({e: n for e, n in els.items() if not is_metal(e)})
 
     def metals_elemental(self) -> set[str]:
         out = set()
@@ -126,8 +158,10 @@ class RuleContext:
             return not self.has(arg) and not any(a.key == parse_formula(arg).key for a in self.atmosphere_species)
         if name == "reagent_present":
             return self.has(arg)
-        if name == "reagents_present": 
+        if name == "reagents_present":
             return all(self.has(f) for f in arg)
+        if name == "any_reagent":
+            return any(self.has(f) for f in arg)
         if name == "reagent_class":
             return self.has_class(arg)
         if name == "open_system":
@@ -136,6 +170,9 @@ class RuleContext:
             return (not self.has_strong_reducer()) == bool(arg)
         if name == "no_strong_oxidant":
             return not any(self.is_strong_oxidant(r.comp) for r in self.reagents) == bool(arg)
+        if name == "sulfur_only_vi":  # W-16: вся сера реагентов - S(VI) (сульфаты, H2SO4)
+            states = [oxidation_states(r.comp.elements, r.comp.charge) for r in self.reagents if r.comp.as_dict.get("S")]
+            return (bool(states) and all(st is not None and abs(st.get("S", 0) - 6) < 1e-9 for st in states)) == bool(arg)
         if name == "strong_oxidant":
             return any(self.is_strong_oxidant(r.comp) for r in self.reagents) == bool(arg)
         if name == "acid_conc_at_least":
@@ -176,6 +213,12 @@ class RuleContext:
         if name == "passivating_acid":
             return ((self.has("HNO3") and self.conc("HNO3") >= 10.0) or
                     (self.has("H2SO4") and self.conc("H2SO4") >= 10.0)) == bool(arg)
+        if name == "gas_mix_no_igniter":
+            formulas = {r.formula for r in self.reagents}
+            spontaneous = any(pair <= formulas for pair in SPONTANEOUS_GAS_PAIRS)
+            mix = (len(self.reagents) > 1 and all(r.phase == "g" for r in self.reagents)
+                   and not spontaneous and not self.catalyst and not self.initiated)
+            return mix == bool(arg)
         if name == "voltage_below":
             return self.voltage_V < float(arg)
         if name == "voltage_above":
@@ -189,28 +232,49 @@ class RuleOutcome:
     forbid_new: set = field(default_factory=set)
     forbid_new_class: set = field(default_factory=set)
     inert_formulas: set = field(default_factory=set)
+    no_reaction: bool = False
     fired: list[dict] = field(default_factory=list)
 
 
 @lru_cache(maxsize=1)
 def load_rules() -> list[dict]:
+    """Фундаментальные правила rules.yaml."""
     data = yaml.safe_load((DATA_DIR / "rules.yaml").read_text(encoding="utf-8"))
     return data["rules"]
+
+
+@lru_cache(maxsize=1)
+def load_kinetic_rules() -> list[dict]:
+    """Правила из crc.db (kinetic_barriers с effect) в формате rules.yaml + ea_kj_mol."""
+    from ..energy.database import get_db
+    return [{"id": r["reaction_key"], "order": r["priority"], "title": r["title"], "why": r["why"],
+             "if": json.loads(r["conditions"] or "{}"), "then": json.loads(r["effect"]),
+             "ea_kj_mol": r["ea_kj_mol"], "kind": r["kind"]}
+            for r in get_db().kinetic_rules]
+
+
+def all_rules() -> list[dict]:
+    return sorted(load_rules() + load_kinetic_rules(), key=lambda r: r.get("order", 0))
 
 
 def evaluate(ctx: RuleContext, disabled: set[str] | None = None) -> RuleOutcome:
     out = RuleOutcome()
     disabled = disabled or set()
-    for rule in load_rules():
+    for rule in all_rules():
         if rule["id"] in disabled:
             continue
-        if ctx.voltage_V > 0 and rule["id"] in ("no_new_o2", "water_not_reduced"):
+        if ctx.voltage_V > 0 and rule["id"] in ("no_new_o2", "water_not_reduced", "no_perchlorate"):
             continue
         conds = rule.get("if") or {}
         if not all(ctx.pred(k, v) for k, v in conds.items()):
             continue
+        if "ea_kj_mol" in rule and not kinetically_blocked(rule["ea_kj_mol"], ctx.T):
+            continue
         then = rule["then"]
         effect = False
+        if then.get("no_reaction"):
+            out.no_reaction = True
+            effect = True
         if "decouple" in then:
             d = then["decouple"]
             present = any(d["element"] in dict(r.comp.elements) for r in ctx.reagents) or any(
@@ -255,7 +319,10 @@ def evaluate(ctx: RuleContext, disabled: set[str] | None = None) -> RuleOutcome:
                     effect = True
        
         if effect:
-            out.fired.append({"id": rule["id"], "title": rule.get("title", ""), "why": rule.get("why", "")})
+            fired = {"id": rule["id"], "title": rule.get("title", ""), "why": rule.get("why", "")}
+            if rule.get("ea_kj_mol") is not None:
+                fired["ea_kj_mol"] = rule["ea_kj_mol"]
+            out.fired.append(fired)
     return out
 
 

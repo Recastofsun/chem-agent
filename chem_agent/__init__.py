@@ -3,9 +3,7 @@ from __future__ import annotations
 
 import os
 
-__version__ = "1.0.0"
 __version__ = "2.5.0"
-
 
 if os.environ.get("CHEM_AGENT_OFFLINE") == "1":
     from .utils import offline_guard as _og

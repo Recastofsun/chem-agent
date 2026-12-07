@@ -41,19 +41,9 @@ def test_predict_real_core(bridge):
     assert eq["delta_G_kJ_mol"] < 0  # Реакция должна быть термодинамически выгодной
 
 def test_predict_invalid_data(bridge):
-<<<<<<< HEAD
-    """Проверяем, что если ядро падает, Bridge перехватывает ошибку."""
-    # Пустой список реагентов вызовет ошибку внутри ядра
-    res = bridge.predict({"reagents": [], "conditions": {}})
-    
-    # Bridge должен вернуть status: "error", а не выбросить исключение в JS
-    assert res["status"] == "error"
-    assert res["error"]["code"] == "INTERNAL_ERROR"
-=======
     """Ошибка валидации: ядро возвращает status=error в data (с v2.3 Agent.predict не бросает
     ValidationError), Bridge отдает ответ без исключения в JS."""
     res = bridge.predict({"reagents": [], "conditions": {}})
     assert res["status"] == "ok"
     assert res["data"]["status"] == "error"
     assert "reagents" in res["data"]["message"]
->>>>>>> dev

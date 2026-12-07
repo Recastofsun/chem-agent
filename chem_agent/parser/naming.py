@@ -137,6 +137,14 @@ def salt_decomposition(elements: tuple[tuple[str, float], ...]) -> tuple | None:
     return None if best is None else best[1]
 
 
+# простые органические молекулы: полуструктурная запись вместо брутто (H6C2O -> C2H5OH)
+ORGANIC_DISPLAY = {
+    (("C", 2), ("H", 6), ("O", 1)): "C2H5OH", (("C", 1), ("H", 4), ("O", 1)): "CH3OH",
+    (("C", 2), ("H", 4), ("O", 2)): "CH3COOH", (("C", 3), ("H", 8), ("O", 1)): "C3H7OH",
+    (("C", 4), ("H", 10), ("O", 1)): "C4H9OH",
+}
+
+
 def display_formula(comp: Composition, hydrate_n: int = 0) -> str:
     els = comp.as_dict
     if hydrate_n:
@@ -145,7 +153,10 @@ def display_formula(comp: Composition, hydrate_n: int = 0) -> str:
     if comp.charge == 0:
         key = tuple(sorted(els.items()))
         conv = conventional_formula(els)
-        if conv in MOLECULE_NAMES or len(els) == 1:
+        org = ORGANIC_DISPLAY.get(tuple(sorted((e, int(n)) for e, n in els.items())))
+        if org:
+            base = org
+        elif conv in MOLECULE_NAMES or len(els) == 1:
             base = conv
         else:
             dec = salt_decomposition(key)

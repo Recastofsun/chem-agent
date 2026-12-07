@@ -81,6 +81,59 @@ def is_thiocyanate(c: Composition) -> bool:
     els = c.as_dict
     return "S" in els and "C" in els and "N" in els
 
+NOT_COMPLEX_FORMERS = {"Li", "Na", "K", "Rb", "Cs", "Be", "Mg", "Ca", "Sr", "Ba"}
+
+
+def is_cyanide_complex(c: Composition) -> bool:
+    """Цианидный комплекс металла: K3[Fe(CN)6], K4[Fe(CN)6], Fe(CN)6-3, Ag(CN)2-.
+    KCN, NaCN, HCN - нет: их гидролиз и протонирование идут свободно."""
+    els = c.as_dict
+    if not ("C" in els and "N" in els and els["C"] == els["N"]) or set(els) & {"O", "S", "H"}:
+        return False
+    return any(is_metal(e) and e not in NOT_COMPLEX_FORMERS for e in els)
+
+
+def is_carbon_fragment(c: Composition) -> bool:
+    """Неорганическая частица углерода не в степени +4: CH4, CO, оксалаты, карбиды, цианиды.
+    То, во что распадается углеродный скелет органики. CO2 и карбонаты - нет."""
+    from ..search.hypotheses import is_organic
+    els = c.as_dict
+    if "C" not in els or is_organic(els):
+        return False
+    st = oxidation_states(c.elements, c.charge)
+    return bool(st) and "C" in st and abs(st["C"] - 4) > 1e-9
+
+
+def is_aluminosilicate(c: Composition) -> bool:
+    """Алюмосиликат: Al, Si и O в одной частице (каолинит, цеолиты, полевые шпаты)."""
+    els = c.as_dict
+    return {"Al", "Si", "O"} <= set(els)
+
+
+def is_cyanide(c: Composition) -> bool:
+    """Цианид: группа C≡N без O и S - KCN, HCN, CN-, K4[Fe(CN)6]. Не цианат, не тиоцианат."""
+    els = c.as_dict
+    return "C" in els and "N" in els and els["C"] == els["N"] and not set(els) & {"O", "S"}         and els.get("H", 0) <= els["C"]
+
+
+def is_perchlorate(c: Composition) -> bool:
+    """Хлор(VII): ClO4-, HClO4, перхлораты металлов, Cl2O7."""
+    st = oxidation_states(c.elements, c.charge)
+    return bool(st) and abs(st.get("Cl", 0) - 7) < 1e-9
+
+
+INERT_GASES = {"He", "Ne", "Ar", "Kr", "Xe", "Rn"}
+
+
+def is_inert(c: Composition) -> bool:
+    """Кинетически инертные простые вещества: N2 (тройная связь) и благородные газы."""
+    els = c.as_dict
+    if c.charge or len(els) != 1:
+        return False
+    el, n = next(iter(els.items()))
+    return el in INERT_GASES and n == 1 or el == "N" and n == 2
+
+
 def is_reducing_anion(c: Composition) -> bool:
     els = c.as_dict
     # Иодиды, бромиды, сульфиды, сульфиты, тиосульфаты
@@ -108,4 +161,11 @@ def classify(c: Composition, class_name: str) -> bool:
         case "thiocyanate": return is_thiocyanate(c)
         case "reducing_anion": return is_reducing_anion(c)
         case "sulfate": return is_sulfate(c)
+        case "perchlorate": return is_perchlorate(c)
+        case "cyanide_complex": return is_cyanide_complex(c)
+        case "carbon_fragment": return is_carbon_fragment(c)
+        case "aluminosilicate": return is_aluminosilicate(c)
+        case "cyanide": return is_cyanide(c)
+        case "free_cyanide": return is_cyanide(c) and not is_cyanide_complex(c)  # KCN, HCN, CN-
+        case "inert": return is_inert(c)
         case _: return False

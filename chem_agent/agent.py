@@ -1,164 +1,54 @@
-"""Orchestrator: validation -> strategy -> equilibrium -> analysis -> uncertainty -> report."""
+"""Оркестратор: validation -> strategy -> equilibrium -> analysis -> uncertainty -> report.
+
+Тяжёлые методы (равновесие, продукты, уравнения, электролиз, кинетика) вынесены
+в mixin-модули ``agent_*`` и в :mod:`chem_agent.cell`; здесь — только高点ка
+оркестрация: ``Agent.predict`` -> ``_run`` (сборка запроса, выбор стратегии,
+склейка результата) и ``_base_result`` (каркас ответа).
+"""
 from __future__ import annotations
 
-import math
+import copy
 import platform
-import sys
 import time
-from dataclasses import dataclass
-from pathlib import Path
 from typing import Any
 
-import numpy as np
+import numpy as np  # noqa: F401  (используется в _run через _Solver/массивы)
 
-from . import __version__
+from . import __version__, pipeline, synthesis
+from .agent_common import LN10, _Solver, _guess_phase, _species_G  # noqa: F401  (реэкспорт для обратной совместимости)
+from .agent_electrolysis import _ElectrolysisMixin
+from .agent_equations import _EquationsMixin
+from .agent_equilibrium import _EquilibriumMixin
+from .agent_kinetics import _KineticsMixin
+from .agent_products import _ProductsMixin
+from .agent_result import Result
 from .conditions import atmosphere as atm_mod
-from .conditions import catalyst as cat_mod
 from .conditions import ph as ph_mod
 from .conditions import solvent as solv_mod
 from .conditions.pressure import atm_to_bar
-from .conditions.temperature import profile_points, scan_range
-from .energy.database import Species, get_db
+from .energy.database import get_db
 from .energy.resolver import EnergyResolver
-from .kinetics import barrier as barrier_mod
-from .kinetics.integration import integrate
-from .parser.formula import Composition, parse_formula
-from .parser.naming import display_formula, russian_name
+from .parser.formula import parse_formula
 from .parser.validator import validate, ValidationError
-from .search.balance import balance, format_side
-from .search.hypotheses import ChemSystem, build_system, nominal_species_for_reagent
-from .search.ranker import KIND_RU, Analysis, ProductEntry, analyze
-from .search.rules import Reagent, RuleContext, evaluate, RuleOutcome
-from .thermo.activity import make_gamma_fn, validity_warning
-from .thermo.equilibrium import AQ, COND, GAS, SOLVENT, EqProblem, EquilibriumError, solve
-from .thermo.gibbs import R, T0, dGf_T
-from .uncertainty.ensemble import SIZES, draws, summarize
-from .uncertainty.propagation import sigma_logK, sigma_sum
+from .search.hypotheses import build_system
+from .search.ranker import KIND_RU, analyze
+from .search.rules import Reagent, RuleContext, evaluate
+from .thermo.activity import validity_warning
+from .thermo.gibbs import R, T0  # noqa: F401  (используется в _run и реэкспортируется)
 from .utils.hashing import deterministic_uuid, sha256_of
 
-LN10 = math.log(10.0)
+STAGE_RU = {"dissociation": "диссоциация", "ionic": "ионная стадия", "complexation": "комплексообразование",
+            "association": "ассоциация"}
+SYNTH_RU = {"photochemical": "фотохимический", "sonochemical": "сонохимический",
+            "hydrothermal": "гидротермальный", "mechanochemical": "механохимический",
+            "sol_gel": "золь-гель"}
 
 
-# ----------------------------------------------------------------------------- helpers
-def _guess_phase(formula: str, aqueous: bool, db, T: float) -> str:
-    comp = parse_formula(formula)
-    cands = [s for s in db.find(comp) if s.dGf is not None]
-    els = comp.as_dict
-    if aqueous:
-        if len(els) == 1 and comp.charge == 0:
-            pass
-        elif any(s.phase == "aq" for s in cands) or comp.charge != 0:
-            return "aq"
-        else:
-            from .parser.naming import salt_decomposition
-            dec = salt_decomposition(comp.elements)
-            if dec:
-                solids = [s for s in cands if s.phase == "s"]
-                cb, zc, p, ab, za, q = dec
-                ions = [db.find_formula(cb + ("+" if zc == 1 else f"+{zc}"), "aq"),
-                        db.find_formula(ab + ("-" if za == -1 else f"{za}"), "aq")]
-                if solids and all(ions):
-                    g_ions = p * ions[0][0].dGf + q * ions[1][0].dGf
-                    g_s = min(x.dGf for x in solids)
-                    if g_ions - g_s > 11.4:
-                        return "s"
-                return "aq"
-    non_aq = [s for s in cands if s.phase != "aq"]
-    if non_aq:
-        return min(non_aq, key=lambda s: dGf_T(s, T)[0]).phase
-    return "aq" if aqueous else "s"
+class Agent(_EquilibriumMixin, _ProductsMixin, _EquationsMixin, _ElectrolysisMixin, _KineticsMixin):
+    """Главный класс прогноза химического поведения системы."""
 
+    P_OPEN_DRY = 1e-6  # бар: открытая сухая система, газообразные продукты уходят
 
-class _Solver:
-    """Wraps building g-vectors and solving for a fixed ChemSystem."""
-
-    def __init__(self, system: ChemSystem, T: float, P_bar: float, act_model: str, eps: float | None,
-                 fixed_I: float | None, voltage_V: float = 0.0):
-        self.system = system
-        self.T = T
-        self.P_bar = P_bar
-        self.voltage_V = voltage_V
-
-        aqueous_species = [s for s in system.species if s.phase == "aq"]
-        self.gamma_fn = make_gamma_fn(act_model, T, eps,
-                                      species_list=aqueous_species if system.aqueous else None,
-                                      db=get_db() if system.aqueous else None) if system.aqueous else None
-        self.fixed_I = fixed_I
-
-        g, sig, tdep = [], [], []
-        for s in system.species:
-            gg, ss, td = dGf_T(s, T)
-            g.append(gg)
-            sig.append(ss)
-            tdep.append(td)
-
-        self.G = np.array(g)
-        self.sigma = np.array(sig)
-        self.tdep = tdep
-
-    def run(self, dG_shift: np.ndarray | None = None, b: np.ndarray | None = None, warm=None):
-        G = self.G if dG_shift is None else self.G + dG_shift
-
-        fixed_lambda = None
-        if self.voltage_V > 0 and self.system.charge_col is not None:
-            F = 96485.332
-            R_gas = 8.31446
-            fixed_lambda = {self.system.charge_col: -F * self.voltage_V / (R_gas * self.T)}
-
-        p = EqProblem(A=self.system.A, g=G / (R * self.T), kind=self.system.kinds,
-                      b=self.system.b if b is None else b,
-                      charges=np.array([s.charge for s in self.system.species], dtype=float),
-                      P_bar=self.P_bar, gamma_fn=self.gamma_fn, fixed_I=self.fixed_I,
-                      charge_col=self.system.charge_col,
-                      warm=None if warm is None else (warm.lam, warm.n, warm.water_kg / 0.018015268, warm.gas_total),
-                      fixed_lambda=fixed_lambda)
-        return solve(p)
-
-
-def _species_G(solver: _Solver, idx_coefs: list[tuple[int, float]], G: np.ndarray | None = None):
-    G = solver.G if G is None else G
-    g = sum(G[i] * c for i, c in idx_coefs)
-    s = sigma_sum([(c, solver.sigma[i]) for i, c in idx_coefs])
-    h_ok = all(solver.system.species[i].dHf is not None for i, _ in idx_coefs)
-    h = sum(solver.system.species[i].dHf * c for i, c in idx_coefs) if h_ok else None
-    return g, s, h
-
-
-# ----------------------------------------------------------------------------- result
-@dataclass
-class Result:
-    data: dict
-
-    def __getitem__(self, k):
-        return self.data[k]
-
-    def get(self, k, default=None):
-        return self.data.get(k, default)
-
-    def to_json(self) -> str:
-        from .report.json_report import dumps
-        return dumps(self.data)
-
-    def save_json(self, path) -> Path:
-        from .report.json_report import save
-        return save(self.data, Path(path))
-
-    def save_html(self, path, theme: str | None = None, language: str = "ru") -> Path:
-        from .report.html import HTMLReport
-        return HTMLReport(result=self.data, theme=theme or self.data["options"].get("theme", "light"),
-                          language=language).save(Path(path))
-
-    def save_markdown(self, path) -> Path:
-        from .report.markdown import save
-        return save(self.data, Path(path))
-
-    def save_all(self, output_dir=None, formats=None) -> dict[str, Path]:
-        from .report import save_all
-        return save_all(self, output_dir, formats)
-
-
-# ----------------------------------------------------------------------------- agent
-class Agent:
     def __init__(self, config: str | dict | None = None, offline: bool = True, db_path: str | None = None):
         from .config import load_config
         self.config = load_config(config)
@@ -180,12 +70,18 @@ class Agent:
             "constraints": request.get("constraints") or constraints or {},
             "options": request.get("options") or options or {}
         }
-        if "cell" in request:          
+        if "cell" in request:
             raw["cell"] = request["cell"]
+
+        from .utils.hashing import deterministic_uuid, sha256_of
+
+        inp_hash = sha256_of(raw)
+        reaction_id = deterministic_uuid(inp_hash)
+
         try:
             req, warnings = validate(raw)
         except ValidationError as e:
-            return Result({"status": "error", "message": str(e)})
+            return Result({"status": "error", "message": str(e), "reaction_id": reaction_id})
 
         if req.get("mode") == "cell":
             return Result(self._run_cell(req, warnings))
@@ -269,10 +165,15 @@ class Agent:
         if voltage_V > 0:
             warnings.append(f"Включен электролиз: приложено напряжение {voltage_V} В.")
 
-        is_open = (cond.get("atmosphere") or {}).get("mode") == "open"
+        synth = synthesis.analyze(cond.get("method"), reagents, T, cond)
+        if synth:
+            warnings.extend(synth["notes"])
+        is_open = (cond.get("atmosphere") or {}).get("mode") in ("open", "fixed")
         ctx = RuleContext(T=T, aqueous=aqueous, reagents=reagents, volume_L=float(cond["volume_L"]),
                           atmosphere_species=[parse_formula(f) for f in gases], open_system=is_open,
-                          voltage_V=voltage_V)
+                          voltage_V=voltage_V,
+                          catalyst=bool((cond.get("catalyst") or {}).get("formula")),
+                          initiated=bool(synth and synth.get("initiated")))
         rules = evaluate(ctx, set(opts.get("disabled_rules") or []))
 
         resolver = EnergyResolver.from_request(self.db, req.get("known_energies"), req["reagents"],
@@ -281,7 +182,9 @@ class Agent:
         warnings.extend(resolver.warnings)
 
         system = build_system(all_species, reagents, T=T, P_bar=P_bar, aqueous=aqueous, water_kg=water_kg,
-                              rules=rules, atmosphere=gases, forbidden_products=cons.get("forbidden_products"))
+                              rules=rules, atmosphere=gases, forbidden_products=cons.get("forbidden_products"),
+                              allowed_products=synthesis.sol_gel.allowed_keys(synth),
+                              extra_forbidden_keys=synthesis.sol_gel.forbidden_keys(synth, all_species))
         explanation.append({"step": "Сбор энергий",
                             "text": f"Кандидатов в продукты: {len(system.species)} частиц из локальной базы "
                                     f"({self.db.meta.get('species_count')} всего). Исключено: " +
@@ -294,6 +197,8 @@ class Agent:
             base["warnings"].append(base["message"])
             base["metadata"]["compute_time_s"] = round(time.perf_counter() - t_start, 3)
             return base
+        if voltage_V > 0 and aqueous:  # W-15: электролиз - последовательные полуреакции, не равновесие
+            return self._electrolysis(base, reagents, water_kg, T, voltage_V, electrolysis, explanation, t_start)
         if system.inert:
             warnings.append("Не участвуют в реакции (кинетика): " + ", ".join(r.formula for r in system.inert))
 
@@ -301,15 +206,17 @@ class Agent:
         fixed_I = cond["solvent"].get("ionic_strength_M") if aqueous else None
 
         atm = cond.get("atmosphere") or {}
-        is_open = atm.get("mode") == "open"
+        is_open = atm.get("mode") in ("open", "fixed")
         if voltage_V > 0:
             is_open = True
-        P_bar_solver = 1e-6 if is_open else P_bar
-
         if atm.get("headspace_L", 0) > 100.0:
-            P_bar_solver = 1e-6
+            is_open = True
+
+        P_bar_solver = self.P_OPEN_DRY if is_open and (not gases or not aqueous) else P_bar
 
         solver = _Solver(system, T, P_bar_solver, opts["activity_model"], eps, fixed_I, voltage_V=voltage_V)
+        if P_bar_solver < 1e-3:
+            self._no_sublimation(solver, warnings)
         self._self_equilibrated_initial(solver, system)
         methods += ["Gibbs minimization (dual barrier + Newton)", "CRC Handbook", "NBS-1982"]
         if aqueous:
@@ -317,45 +224,37 @@ class Agent:
                 "ideal": "ideal",
                 "debye_huckel": "Debye-Huckel (extended)",
                 "davies": "Davies",
-                "pitzer": "Davies (Pitzer недоступен)",
+                "pitzer": "Pitzer (Harvie-Moller-Weare 1984)",
                 "sit": "SIT (Specific Ion Interaction)"
             }
             methods.append(act_names.get(opts["activity_model"], opts["activity_model"]))
-            if opts["activity_model"] == "pitzer":
-                warnings.append("Модель Pitzer не реализована (нет параметров взаимодействия в открытых данных); используется Davies")
         if any(s.source.startswith("user") for s in system.species):
             methods.append("user energies")
+        if synth and synth.get("initiated"):
+            methods.append("Photochemical initiation (photolysis threshold hc/λ)")
 
-        try:
-            eq, b_used = self._equilibrium(solver, titration)
-            if b_used is not None:
-                self._register_titrant(solver, system, b_used, titration, eq, warnings)
-        except EquilibriumError as e:
-            base["status"] = "error"
-            base["message"] = str(e)
+        pipe = pipeline.run(solver, lambda warm: self._equilibrium(solver, titration, warm), opts["pipeline_mode"])
+        base["pipeline"] = pipe.report
+        if pipe.status == "unknown":
+            base["status"] = "unknown"
+            base["message"] = ("неизвестно: равновесие не найдено ни прямым расчетом, ни по этапам Pipeline"
+                               + (f" ({pipe.error})" if pipe.error else ""))
+            base["warnings"].append(base["message"])
+            base["metadata"]["compute_time_s"] = round(time.perf_counter() - t_start, 3)
             return base
+        eq, b_used = pipe.eq, pipe.b_used
+        if b_used is not None:
+            self._register_titrant(solver, system, b_used, titration, eq, warnings)
+        if pipe.report.get("fallback") == "warm_restart":
+            warnings.append("Полный расчет равновесия не сошелся с нуля: повторен от состава этапов Pipeline")
         n = eq.n
         for m in eq.messages:
             warnings.append(m)
 
-        _SPONTANEOUS_GAS_PAIRS = (
-            {"NH3", "HCl"}, {"NH3", "HBr"}, {"NH3", "HI"},
-            {"NO", "O2"},
-        )
-        _reagent_formulas = {r.formula for r in system.reagents}
-        _spontaneous_pair = any(pair <= _reagent_formulas for pair in _SPONTANEOUS_GAS_PAIRS)
-        _gas_mix_no_igniter = (
-            not aqueous
-            and T < 700
-            and len(system.reagents) > 1
-            and all(r.phase == "g" for r in system.reagents)
-            and not _spontaneous_pair
-            and not (cond.get("catalyst") or {}).get("formula")
-        )
-        if _gas_mix_no_igniter:
+        if rules.no_reaction:  # правило gas_mix_no_igniter (rules.yaml)
             warnings.append("Смесь газов при T < 700 K без катализатора не реагирует самопроизвольно(нужна искра, пламя или освещение): реакция считается не идущей")
         an = analyze(system, n)
-        if _gas_mix_no_igniter:
+        if rules.no_reaction:
             an.reaction_occurred = False
             an.products = []
         products = self._products(solver, an, eq, cons)
@@ -385,6 +284,8 @@ class Agent:
             max_I = limits.get(opts["activity_model"], 1.0)
             if eq.ionic_strength > max_I:
                 reliability.append(f"ионная сила {eq.ionic_strength:.1f} моль/кг: модель '{opts['activity_model']}' не применима (лимит {max_I} М)")
+        if synth and synth.get("water_state") == "supercritical":
+            reliability.append("сверхкритическая вода: модели жидкой воды не применимы")
         if aqueous and "минус объем" in water_note and water_kg <= 0.05 * float(cond["volume_L"]) * 1.001:
             reliability.append("растворенные вещества занимают почти весь объем: оценка массы воды не работает, "
                                "задайте conditions.water_kg")
@@ -398,6 +299,19 @@ class Agent:
                                     f"Итераций: {eq.iterations}, невязка баланса масс {eq.residual:.1e}."})
         for rf in rules.fired:
             explanation.append({"step": f"Правило: {rf['title']}", "text": rf["why"], "rule": rf["id"]})
+        if opts["pipeline_mode"] == "detailed":
+            explanation.extend(pipeline.explain(pipe.report))
+            for e in equations:
+                for st in e.get("stages") or []:
+                    explanation.append({"step": f"Стадия уравнения ({STAGE_RU.get(st['stage'], st['stage'])})",
+                                        "text": st["equation"]})
+
+        if synth:
+            explanation.append({"step": f"Метод синтеза: {SYNTH_RU.get(synth['method'], synth['method'])}",
+                                "text": "; ".join(synth["notes"])})
+            if synth.get("initiated") and not an.reaction_occurred:
+                warnings.append("Фотолиз идет, но равновесие не сдвигается: продукты эндергоничны и рекомбинируют "
+                                "в темноте. Фотостационарное состояние равновесная модель не описывает")
         if not an.reaction_occurred:
             explanation.append({"step": "Вывод", "text": "Состав после смешивания совпадает с исходным: "
                                 "реакция термодинамически не выгодна или запрещена кинетическими правилами."})
@@ -445,17 +359,35 @@ class Agent:
             "thermo": tscan,
             "explanation": explanation,
             "rules_fired": rules.fired,
+            "synthesis": synth,
         })
-        base["summary"] = {
+        summary_data = {
             "main_product": products[0]["formula"] if products else None,
             "main_product_kind": products[0]["kind"] if products else None,
             "delta_G_kJ_mol": main_eq["delta_G_kJ_mol"] if main_eq else None,
             "delta_G_uncertainty": main_eq["delta_G_uncertainty"] if main_eq else None,
-            "confidence": confidence,
+            # W-35: posterior_probability
+            "posterior_probability": unc.get("posterior_probability") if unc else None,
+            "confidence": confidence,  # alias
             "reaction_occurred": an.reaction_occurred,
             "pH": self._pH(solver, eq),
             "ionic_strength_M": eq.ionic_strength if aqueous else None,
         }
+
+        if unc:
+            if unc.get("delta_G") and unc["delta_G"].get("credible_interval_95") is not None:
+                summary_data["delta_G_95_CI"] = unc["delta_G"]["credible_interval_95"]
+            if unc.get("delta_G_analytical_95_CI") is not None:
+                summary_data["delta_G_analytical_95_CI"] = unc["delta_G_analytical_95_CI"]
+            if unc.get("pH") and unc["pH"].get("credible_interval_95") is not None:
+                summary_data["pH_95_CI"] = unc["pH"]["credible_interval_95"]
+            if unc.get("products") and len(unc["products"]) > 0 and unc["products"][0].get("credible_interval_95") is not None:
+                summary_data["main_product_moles_95_CI"] = unc["products"][0]["credible_interval_95"]
+
+        base["summary"] = summary_data
+        if opts.get("separation"):  # W-13: разделение равновесного состава
+            from .separation import separate
+            base["separation"] = separate(base, opts["separation"], self.db)
         base["metadata"]["methods_used"] = sorted(set(methods), key=methods.index)
         base["metadata"]["compute_time_s"] = round(time.perf_counter() - t_start, 3)
         return base
@@ -485,474 +417,6 @@ class Agent:
                 "database": {k: v for k, v in self.db.meta.items()}, "random_seed": req["options"]["random_seed"],
             },
         }
-
-    def _self_equilibrated_initial(self, solver: _Solver, system: ChemSystem) -> None:
-        if not system.aqueous or len(system.reagents) < 2:
-            return
-        from .search.hypotheses import species_components
-        share = system.water_mol
-        wrow = species_components(parse_formula("H2O").elements, 0, system.rules.decouple)
-        total = np.zeros(len(system.species))
-        n_aq = 0
-        for r in system.reagents:
-            elemental = len(r.comp.elements) == 1
-            if (elemental or r.comp.charge != 0 or RuleContext.is_strong_oxidant(r.comp)
-                    or RuleContext.is_peroxide(r.comp)):
-                m = nominal_species_for_reagent(system.species, r.comp, r.phase, True)
-                if m is None:
-                    return
-                for i, k in m:
-                    total[i] += k * r.moles
-                continue
-            n_aq += 1
-            b = np.zeros(len(system.components))
-            rrow = species_components(r.comp.elements, r.comp.charge, system.rules.decouple)
-            for row, mult in ((rrow, r.moles), (wrow, share)):
-                for k, v in row.items():
-                    if k not in system.components:
-                        return
-                    b[system.components.index(k)] += v * mult
-            try:
-                eq = solver.run(b=b)
-            except Exception:
-                return
-            if eq.residual > 1e-5:
-                return
-            total += eq.n
-        wi = next((i for i, k in enumerate(system.kinds) if k == SOLVENT), None)
-        if wi is not None:
-            if n_aq == 0:
-                return
-            total[wi] -= (n_aq - 1) * system.water_mol
-        if system.atm_initial is not None:
-            total += system.atm_initial
-        system.initial = total
-
-    def _equilibrium(self, solver: _Solver, titration: float | None):
-        if titration is None:
-            return solver.run(), None
-        sysm = solver.system
-        hcl = np.zeros(len(sysm.components))
-        naoh = np.zeros(len(sysm.components))
-        from .search.hypotheses import species_components
-        for vec, f in ((hcl, "HCl"), (naoh, "NaOH")):
-            c = parse_formula(f)
-            for k, v in species_components(c.elements, c.charge, sysm.rules.decouple).items():
-                if k in sysm.components:
-                    vec[sysm.components.index(k)] = v
-        cap = 10.0 * sum(r.moles for r in sysm.reagents) + 1.0
-
-        def pH_at(x):
-            b = sysm.b + (hcl * x if x > 0 else naoh * (-x))
-            eq = solver.run(b=b)
-            return self._pH(solver, eq), eq, b
-
-        lo, hi = -cap, cap
-        eq_lo = pH_at(lo)
-        eq_hi = pH_at(hi)
-        best = None
-        for _ in range(60):
-            mid = 0.5 * (lo + hi)
-            ph, eq, b = pH_at(mid)
-            best = (eq, b)
-            if ph is None:
-                break
-            if abs(ph - titration) < 1e-4:
-                break
-            if ph > titration:
-                lo = mid
-            else:
-                hi = mid
-        _ = (eq_lo, eq_hi)
-        return best
-
-    def _register_titrant(self, solver, system, b_used, target, eq, warnings) -> None:
-        extra = b_used - system.b
-        system.b = b_used
-        from .search.hypotheses import species_components
-        for f in ("HCl", "NaOH"):
-            c = parse_formula(f)
-            row = species_components(c.elements, c.charge, system.rules.decouple)
-            el = "Cl" if f == "HCl" else "Na"
-            if el in system.components:
-                x = float(extra[system.components.index(el)])
-                if x > 1e-12:
-                    m = nominal_species_for_reagent(system.species, c, "aq", True)
-                    if m:
-                        for i, k in m:
-                            system.initial[i] += k * x
-                    system.reagents.append(Reagent(f, c, x, "aq"))
-                    warnings.append(f"Для поддержания pH добавлено {x:.3g} моль {f}")
-            _ = row
-        ph = self._pH(solver, eq)
-        if ph is None or abs(ph - target) > 0.01:
-            warnings.append(f"Заданный pH {target} не достигнут (получено {ph if ph is None else round(ph, 3)})")
-
-    def _pH(self, solver: _Solver, eq) -> float | None:
-        sysm = solver.system
-        if not sysm.aqueous:
-            return None
-        ih = next((i for i, s in enumerate(sysm.species) if s.formula == "H+" and s.phase == "aq"), None)
-        if ih is None or eq.water_kg <= 0:
-            return None
-        m = eq.n[ih] / eq.water_kg
-        if m <= 0:
-            return None
-        return float(-(math.log(m) + eq.ln_gamma[ih]) / LN10)
-
-    def _activity(self, solver: _Solver, eq, i: int) -> float | None:
-        sysm = solver.system
-        k = sysm.kinds[i]
-        if k == AQ:
-            if eq.water_kg <= 0:
-                return None
-            return float(eq.n[i] / eq.water_kg * math.exp(eq.ln_gamma[i]))
-        if k == GAS:
-            return float(eq.n[i] / eq.gas_total * solver.P_bar) if eq.gas_total > 0 else None
-        return 1.0 if eq.n[i] > 0 else None
-
-    def _SI(self, solver: _Solver, eq, i: int) -> float:
-        a = solver.system.A[i]
-        return float((a @ eq.lam - solver.G[i] / (R * solver.T)) / LN10)
-
-    def _products(self, solver: _Solver, an: Analysis, eq, cons) -> list[dict]:
-        out = []
-        sysm = solver.system
-        for p in an.products[: int(cons.get("max_products") or 10)]:
-            if p.parts:
-                g, s, _ = _species_G(solver, p.parts)
-                src = sorted({sysm.species[i].source for i, _ in p.parts})
-                act = None
-                ci, ai = p.parts[0][0], p.parts[1][0]
-                si = None
-            else:
-                i = p.species_idx[0]
-                g, s = float(solver.G[i]), float(solver.sigma[i])
-                src = [sysm.species[i].source]
-                act = self._activity(solver, eq, i)
-                si = self._SI(solver, eq, i) if sysm.kinds[i] == COND else None
-            out.append({
-                "formula": p.formula, "name_ru": p.name_ru, "phase": p.phase, "kind": p.kind,
-                "kind_ru": KIND_RU[p.kind], "moles": p.moles, "mass_g": p.mass_g,
-                "delta_Gf_kJ_mol": g, "uncertainty": s, "source": "+".join(src), "activity": act,
-                "saturation_index": si, "score": p.score,
-                "_parts_formulas": [sysm.species[i].formula for i, _ in p.parts],
-            })
-        return out
-
-    def _participant_G(self, solver: _Solver, entry) -> tuple[list[tuple[int, float]] | None, str]:
-        if isinstance(entry, ProductEntry):
-            if entry.parts:
-                return entry.parts, entry.formula
-            return [(entry.species_idx[0], 1.0)], entry.formula
-        return None, ""
-
-    def _equations(self, solver: _Solver, system: ChemSystem, an: Analysis, T: float):
-        if not an.reaction_occurred:
-            return [], None
-        prods = [p for p in an.products if p.kind != "ion" or not any(
-            q.parts and p.species_idx[0] in [i for i, _ in q.parts] for q in an.products)]
-        prods = prods[:8]
-
-        if solver.voltage_V > 0:
-            prods = [p for p in prods if p.formula not in ("H+", "OH-")]
-
-        reag = []
-        for r in system.reagents:
-            if r.moles <= 1e-10:
-                continue
-            same = next((x for x in reag if x.comp.key == r.comp.key), None)
-            if same:
-                same.moles += r.moles
-            else:
-                reag.append(Reagent(r.formula, r.comp, r.moles, r.phase))
-        net: dict[tuple, float] = {}
-        for sp_, d in zip(system.species, an.delta):
-            net[sp_.key] = net.get(sp_.key, 0.0) + d
-        pkeys = {p.key for p in prods}
-        wkey = parse_formula("H2O").key
-        if system.aqueous and wkey not in pkeys and net.get(wkey, 0.0) < -1e-3 * an.ref_moles:
-            reag.append(Reagent("H2O", parse_formula("H2O"), -net[wkey], "l"))
-        for k in sorted(system.atm_keys, key=str):
-            if net.get(k, 0.0) < -1e-3 * an.ref_moles and k not in pkeys:
-                c = Composition(k[0], k[1])
-                reag.append(Reagent(display_formula(c), c, -net[k], "g"))
-        rc = [dict(r.comp.elements) for r in reag]
-        rq = [r.comp.charge for r in reag]
-        pc = [dict(p.key[0]) for p in prods]
-        pq = [p.key[1] for p in prods]
-        parallel = False
-        res = balance(rc, rq, pc, pq, [p.moles for p in prods])
-        if res is None:
-            res = balance(rc, rq, pc, pq)
-        if res is None:
-            from itertools import combinations
-            all_idx = list(range(len(prods)))
-            for size in range(min(4, len(prods)), 0, -1):
-                for comb in combinations(all_idx, size):
-                    if 0 not in comb:
-                        continue
-                    sel = list(comb)
-                    r2 = balance(rc, rq, [pc[i] for i in sel], [pq[i] for i in sel], [prods[i].moles for i in sel])
-                    if r2 is not None:
-                        dropped = [prods[i] for i in range(len(prods)) if i not in sel]
-                        parallel = any(d.moles >= 0.1 * prods[0].moles for d in dropped)
-                        prods = [prods[i] for i in sel]
-                        pc = [pc[i] for i in sel]
-                        pq = [pq[i] for i in sel]
-                        res = r2
-                        break
-                if res is not None:
-                    break
-        eqs = []
-        main = None
-        if res is not None:
-            cr, cp = res
-            rnames = [r.formula for r in reag]
-            pnames = [p.formula + ("↓" if p.kind == "precipitate" else "↑" if p.kind == "gas" else "") for p in prods]
-            text = format_side(cr, rnames) + " -> " + format_side(cp, pnames)
-            parts: list[tuple[int, float]] = []
-            srcs: dict[str, str] = {}
-            ok = True
-            for c, r in zip(cr, reag):
-                if c == 0:
-                    continue
-                m = nominal_species_for_reagent(system.species, r.comp, r.phase, system.aqueous)
-                if m is None:
-                    ok = False
-                    break
-                parts += [(i, -c * k) for i, k in m]
-                srcs[r.formula] = "+".join(sorted({system.species[i].source for i, _ in m}))
-            for c, p in zip(cp, prods):
-                if c == 0:
-                    continue
-                pp, _ = self._participant_G(solver, p)
-                parts += [(i, c * k) for i, k in pp]
-                srcs[p.formula] = "+".join(sorted({system.species[i].source for i, _ in pp}))
-            if ok:
-                merged: dict[int, float] = {}
-                for i, c in parts:
-                    merged[i] = merged.get(i, 0.0) + c
-                idx = [(i, c) for i, c in merged.items() if abs(c) > 1e-12]
-                dG, sG, dH = _species_G(solver, idx)
-                lnK = -dG / (R * T)
-                K = math.exp(lnK) if abs(lnK) < 700 else None
-                dS = (dH - dG) / T * 1000.0 if dH is not None else None
-                main = {"equation": text, "delta_G_kJ_mol": dG, "delta_G_uncertainty": sG,
-                        "delta_H_kJ_mol": dH, "delta_S_J_mol_K": dS, "equilibrium_constant": K,
-                        "log10_K": -dG / (R * T * LN10), "log10_K_uncertainty": sigma_logK(sG, T),
-                        "feasible": bool(dG < 0 and an.reaction_occurred), "confidence": None,
-                        "parallel_reactions": parallel,
-                        "energy_sources": srcs, "type": "molecular",
-                        "_parts": idx, "_coef_reagents": dict(zip([r.formula for r in reag], cr)),
-                        "_extent_mol": (prods[0].moles / cp[0]) if cp and cp[0] else None,
-                        "_reagents": [(r.formula, c, r.moles) for r, c in zip(reag, cr)]}
-            else:
-                main = {"equation": text, "delta_G_kJ_mol": None, "delta_G_uncertainty": None,
-                        "delta_H_kJ_mol": None, "delta_S_J_mol_K": None, "equilibrium_constant": None,
-                        "feasible": an.reaction_occurred, "confidence": None, "energy_sources": srcs,
-                        "type": "molecular"}
-            eqs.append(main)
-        return eqs, main
-
-    def _ionic_equation(self, system: ChemSystem, an: Analysis) -> dict | None:
-        if not an.reaction_occurred:
-            return None
-        sp = system.species
-        net: dict[tuple, float] = {}
-        rep: dict[tuple, int] = {}
-        rep_d: dict[tuple, float] = {}
-        idx_of = {(s.formula, s.phase): i for i, s in enumerate(sp)}
-        from .search.ranker import hydroxo_parents
-        hp = hydroxo_parents(sp)
-        for i, d in enumerate(an.delta):
-            items = [(i, 1.0)]
-            if sp[i].formula == "HSO4-" and ("SO4-2", "aq") in idx_of and ("H+", "aq") in idx_of:
-                items = [(idx_of[("SO4-2", "aq")], 1.0), (idx_of[("H+", "aq")], 1.0)]
-            elif i in hp and ("OH-", "aq") in idx_of:
-                items = [(hp[i][0], 1.0), (idx_of[("OH-", "aq")], float(hp[i][1]))]
-            for j, k in items:
-                key = sp[j].key
-                net[key] = net.get(key, 0.0) + k * d
-                if key not in rep or abs(k * d) > rep_d.get(key, 0.0):
-                    rep[key] = j
-                    rep_d[key] = abs(k * d)
-        kH, kOH, kW = (parse_formula(f).key for f in ("H+", "OH-", "H2O"))
-        if kH in net and kOH in net and kW in net and net[kH] * net[kOH] < 0:
-            t = min(abs(net[kH]), abs(net[kOH]))
-            sgn = 1.0 if net[kOH] > 0 else -1.0
-            net[kOH] -= sgn * t
-            net[kH] += sgn * t
-            net[kW] += sgn * t
-        big = max([abs(v) for v in net.values()] + [1e-300])
-        cons = [(rep[k], -v) for k, v in net.items() if -v > 0.01 * big]
-        form = [(rep[k], v) for k, v in net.items() if v > 0.01 * big]
-        if not cons or not form:
-            return None
-        res = balance([dict(sp[i].elements) for i, _ in cons], [sp[i].charge for i, _ in cons],
-                      [dict(sp[i].elements) for i, _ in form], [sp[i].charge for i, _ in form],
-                      [d for _, d in form])
-        def lab(i, formed=False):
-            s = sp[i]
-            if not formed:
-                return s.formula
-            suffix = "↓" if (s.phase == "s" and system.aqueous) else "↑" if s.phase == "g" else ""
-            return s.formula + suffix
-        if res is None:
-            txt = " + ".join(lab(i) for i, _ in cons) + " -> " + " + ".join(lab(i, True) for i, _ in form) + \
-                  " (коэффициенты не подобраны)"
-            return {"equation": txt, "balanced": False}
-        cr, cp = res
-        return {"equation": format_side(cr, [lab(i) for i, _ in cons]) + " -> " +
-                            format_side(cp, [lab(i, True) for i, _ in form]), "balanced": True}
-
-    def _composition(self, solver: _Solver, eq) -> list[dict]:
-        sysm = solver.system
-        rows = []
-        for i, s in enumerate(sysm.species):
-            n0, n1 = float(sysm.initial[i]), float(eq.n[i])
-            if max(n0, n1) < 1e-10:
-                continue
-            rows.append({"formula": s.formula, "phase": s.phase, "initial_mol": n0, "final_mol": n1,
-                         "change_mol": n1 - n0, "activity": self._activity(solver, eq, i),
-                         "source": s.source})
-        rows.sort(key=lambda r: -r["final_mol"])
-        return rows
-
-    def _saturation_warnings(self, solver: _Solver, eq, system: ChemSystem) -> list[str]:
-        out = []
-        if not system.aqueous:
-            return out
-        for i, s in enumerate(system.species):
-            if system.kinds[i] != COND or eq.n[i] > 1e-12:
-                continue
-            si = self._SI(solver, eq, i)
-            if -0.5 < si < 0:
-                out.append(f"{s.formula}: раствор близок к насыщению (SI = {si:.2f}); возможна "
-                           "кристаллизация при охлаждении или упаривании")
-        return out[:5]
-
-    def _kinetics(self, opts, cond, system: ChemSystem, an: Analysis, main_eq, eq, T):
-        if opts.get("kinetics_model") == "none":
-            return None
-        user = opts.get("kinetics") or {}
-        consumed_ions = {system.species[i].formula for i, _ in an.consumed}
-        klass = barrier_mod.classify({p.kind for p in an.products}, consumed_ions)
-        catalyst = cond.get("catalyst") if opts.get("include_catalysis") or (cond.get("catalyst") or {}).get("barrier_kJ_mol") else None
-        info = barrier_mod.resolve(user, T, klass, catalyst)
-        out = {"barrier_kJ_mol": info.barrier_kJ_mol, "rate_constant": info.rate_constant,
-               "rate_constant_units": "М⁻¹·с⁻¹" if info.order >= 2 else "с⁻¹", "order": info.order,
-               "half_life_s": None, "model": info.model, "uncertainty": info.sigma_kJ, "note": info.note,
-               "requested_model": opts.get("kinetics_model"), "profile": None}
-        if opts.get("kinetics_model") in ("ml_ts", "neb"):
-            out["note"] = (f"Модель {opts['kinetics_model']} недоступна офлайн (нет весов/структур); "
-                           + (out["note"] or ""))
-        cat_txt = cat_mod.describe(cond.get("catalyst"))
-        if cat_txt:
-            out["catalyst"] = cat_txt
-        if info.rate_constant and main_eq and main_eq.get("_reagents") and eq.water_kg >= 0:
-            V = float(cond["volume_L"])
-            reag = [(f, c, m) for f, c, m in main_eq["_reagents"] if c > 0]
-            if reag:
-                reag.sort(key=lambda x: x[2] / x[1])
-                a0 = reag[0][2] / V / reag[0][1]
-                b0 = (reag[1][2] / V / reag[1][1]) if len(reag) > 1 else a0
-                xi_eq = (main_eq.get("_extent_mol") or 0.0) / V
-                prof = integrate(info.rate_constant, info.order, a0, b0, min(xi_eq, a0, b0),
-                                 n_points=max(20, int(cond["time"]["sample_points"]) * 3))
-                out["half_life_s"] = prof["half_life_s"]
-                out["profile"] = {"t_s": prof["t_s"], "extent_M": prof["extent_M"],
-                                  "reagents": [reag[0][0]] + ([reag[1][0]] if len(reag) > 1 else [])}
-                if cond["time"]["mode"] == "kinetic" and cond["time"].get("duration_s"):
-                    d = float(cond["time"]["duration_s"])
-                    xi_d = float(np.interp(d, prof["t_s"], prof["extent_M"]))
-                    out["extent_at_duration"] = {"t_s": d, "fraction_of_equilibrium":
-                                                 xi_d / xi_eq if xi_eq > 0 else None}
-        return out
-
-    def _ensemble(self, solver: _Solver, system: ChemSystem, an: Analysis, main_eq, opts, titration, eq0=None):
-        size = opts.get("ensemble_size") or SIZES[opts["accuracy"]]
-        sig_rt = solver.sigma
-        dist = "uniform" if opts["uncertainty_method"] == "bootstrap" else "normal"
-        D = draws(sig_rt, size, opts["random_seed"], dist)
-        top0 = an.products[0].key if an.products else None
-        amounts: dict[tuple, list[float]] = {p.key: [] for p in an.products[:10]}
-        dGs: list[float] = []
-        same_top = 0
-        same_occ = 0
-        failed = 0
-        contrib = np.zeros(len(system.species))
-        for k in range(size):
-            try:
-                eqk = solver.run(dG_shift=D[k], warm=eq0)
-            except Exception:
-                failed += 1
-                continue
-            ank = analyze(system, eqk.n)
-            if ank.reaction_occurred == an.reaction_occurred:
-                same_occ += 1
-            topk = ank.products[0].key if ank.products else None
-            if topk == top0:
-                same_top += 1
-            got = {p.key: p.moles for p in ank.products}
-            for key in amounts:
-                amounts[key].append(got.get(key, 0.0))
-            if main_eq and main_eq.get("_parts"):
-                G = solver.G + D[k]
-                dGs.append(sum(G[i] * c for i, c in main_eq["_parts"]))
-        n_ok = max(1, size - failed)
-        if main_eq and main_eq.get("_parts"):
-            for i, c in main_eq["_parts"]:
-                contrib[i] = (c * solver.sigma[i]) ** 2
-        tot = contrib.sum()
-        contributions = []
-        if tot > 0:
-            for i in np.argsort(-contrib)[:8]:
-                if contrib[i] <= 0:
-                    break
-                contributions.append({"species": system.species[i].label, "source": system.species[i].source,
-                                      "share": float(contrib[i] / tot), "sigma_kJ": float(solver.sigma[i])})
-        conf = (same_top / n_ok) if an.reaction_occurred else (same_occ / n_ok)
-        return {
-            "method": opts["uncertainty_method"], "members": size, "failed": failed,
-            "confidence": round(float(conf), 3),
-            "confidence_definition": ("доля членов ансамбля, в которых основной продукт тот же" if an.reaction_occurred
-                                      else "доля членов ансамбля, в которых реакция тоже не идет"),
-            "products": [{"formula": next(p.formula for p in an.products if p.key == key), **summarize(v)}
-                         for key, v in amounts.items()],
-            "delta_G": summarize(dGs) if dGs else None,
-            "contributions": contributions,
-        }
-
-    def _temperature_scan(self, solver: _Solver, main_eq, T, cond, system, opts, titration, all_species,
-                          reagents, gases, rules, P_bar, water_kg):
-        out: dict[str, Any] = {"dG_T": [], "profile": []}
-        if main_eq and main_eq.get("_parts"):
-            for Tk in scan_range(T):
-                G = 0.0
-                sig2 = 0.0
-                for i, c in main_eq["_parts"]:
-                    g, s, _ = dGf_T(system.species[i], Tk)
-                    G += c * g
-                    sig2 += (c * s) ** 2
-                out["dG_T"].append({"T_K": Tk, "delta_G_kJ_mol": G, "sigma": math.sqrt(sig2),
-                                    "log10_K": -G / (R * Tk * LN10)})
-        pts = profile_points(cond)
-        if pts:
-            for pt in pts:
-                try:
-                    sv = _Solver(system, pt["T_K"], P_bar, opts["activity_model"],
-                                 solv_mod.dielectric(cond["solvent"], pt["T_K"]) if system.aqueous else None,
-                                 cond["solvent"].get("ionic_strength_M") if system.aqueous else None)
-                    eq = sv.run()
-                    ank = analyze(system, eq.n)
-                    out["profile"].append({"T_K": pt["T_K"], "t_s": pt["t_s"], "pH": self._pH(sv, eq),
-                                           "products": {p.formula: p.moles for p in ank.products[:6]}})
-                except Exception as e:
-                    out["profile"].append({"T_K": pt["T_K"], "t_s": pt["t_s"], "error": str(e)})
-            out["profile_note"] = ("Набор кандидатов и кинетические правила взяты при основной температуре; "
-                                   "равновесие пересчитано в каждой точке профиля")
-        return out
 
 
 def predict(request: dict, **kw) -> Result:

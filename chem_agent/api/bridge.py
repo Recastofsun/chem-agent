@@ -83,6 +83,10 @@ class Bridge:
         return self._safe(_get)
 
     def predict(self, request_data: dict) -> dict:
+        if not isinstance(request_data, dict):
+            return self._err("INVALID_REQUEST", "Запрос должен быть объектом JSON",
+                             f"получен {type(request_data).__name__}")
+
         def _do_predict():
             result = self.agent.predict(request=request_data)
             self.history_db.add_entry(result.data)
