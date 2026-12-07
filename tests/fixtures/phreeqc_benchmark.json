@@ -14,7 +14,6 @@
   },
   {
     "id": "phreeqc_02_calcite",
-<<<<<<< HEAD
     "description": "Растворимость кальцита при PCO2=10^-3.5 атм, 25C",
     "type": "solubility_gas",
     "reagents": [{"formula": "CaCO3", "moles": 1.0, "phase": "s"}],
@@ -26,23 +25,11 @@
     },
     "expected": {
       "Ca+2": 0.00146,
-=======
-    "type": "solubility",
-    "reagents": [{"formula": "CaCO3", "moles": 0.01, "phase": "s"}],
-    "conditions": {
-      "temperature_K": 298.15,
-      "solvent": {"name": "water"},
-      "volume_L": 1.0
-    },
-    "expected": {
-      "Ca+2": 1.3e-4,
->>>>>>> dev
       "pH": 8.3
     }
   },
   {
     "id": "phreeqc_03_barite",
-<<<<<<< HEAD
     "description": "Осаждение барита при смешивании BaCl2 и Na2SO4",
     "type": "precipitation",
     "reagents": [
@@ -75,37 +62,5 @@
       "anode": {"Cl2": 0.0187},
       "cathode": {"Cu": 0.0187}
     }
-=======
-    "type": "solubility",
-    "reagents": [{"formula": "BaSO4", "moles": 0.01, "phase": "s"}],
-    "conditions": {"temperature_K": 298.15, "solvent": {"name": "water"}, "volume_L": 1.0},
-    "expected": {
-      "BaSO4(s)": 0,
-      "Ba+2": 1.185e-5,
-      "SO4-2": 1.185e-5
-  }
-  },
-  {
-  "id": "phreeqc_04_cucl2_electrolysis",
-  "type": "electrolysis",
-  "cell": {
-    "anode": {
-      "solution": {"species": [{"formula": "CuCl2", "moles": 0.1}], "volume_L": 0.5}
-    },
-    "cathode": {
-      "solution": {"species": [{"formula": "CuCl2", "moles": 0.1}], "volume_L": 0.5}
-    },
-    "membrane": {"type": "cation_exchange", "area_m2": 0.01},
-    "external_circuit": {
-      "mode": "galvanostatic",
-      "current_density_A_m2": 100.0,
-      "duration_s": 3600
-    }
-  },
-  "expected": {
-    "anode": {"Cl2": 0.0187},
-    "cathode": {"Cu": 0.0187}
-  }
->>>>>>> dev
   }
 ]

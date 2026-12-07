@@ -30,11 +30,7 @@ def test_json_schema(result):
               "saturation_index"):
         assert k in p
     m = d["metadata"]
-<<<<<<< HEAD
     assert m["offline"] is True and m["version"] == "1.0.0" and m["python"]
-=======
-    assert m["offline"] is True and m["version"] == "2.5.0" and m["python"]
->>>>>>> dev
     assert not any(k.startswith("_") for k in json.dumps(d) and eq)
 
 

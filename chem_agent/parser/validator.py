@@ -10,14 +10,8 @@ from .formula import FormulaError, parse_formula
 ACCURACY = ("fast", "balanced", "accurate")
 ENERGY_SOURCES = ("auto", "db_only", "ml_only", "dft_only")
 ACTIVITY = ("ideal", "debye_huckel", "davies", "pitzer", "sit")
-<<<<<<< HEAD
 KINETICS = ("none", "eyring", "ml_ts", "neb", "butler_volmer")
 UNCERTAINTY = ("ensemble", "bootstrap", "none")
-=======
-KINETICS = ("none", "eyring", "ml_ts", "neb", "butler_volmer", "marcus", "bep")
-UNCERTAINTY = ("ensemble", "bootstrap", "none")
-PIPELINE = ("compact", "detailed")
->>>>>>> dev
 
 DEFAULT_OPTIONS = {
     "accuracy": "balanced", "explain": True, "include_kinetics": True, "include_uncertainty": True,
@@ -26,11 +20,7 @@ DEFAULT_OPTIONS = {
     "kinetics_model": "eyring", "uncertainty_method": "ensemble", "max_reaction_steps": 3,
     "include_solvent_effects": True, "include_atmosphere": True, "include_catalysis": False,
     "device": "auto", "num_workers": max(1, (os.cpu_count() or 2) // 2), "random_seed": 42,
-<<<<<<< HEAD
     "ensemble_size": None,
-=======
-    "ensemble_size": None, "pipeline_mode": "compact", "separation": None,
->>>>>>> dev
 }
 
 DEFAULT_CONDITIONS = {
@@ -38,11 +28,7 @@ DEFAULT_CONDITIONS = {
     "water_kg": None,
     "solvent": None, "pH": None, "atmosphere": None, "mixing": None, "catalyst": None,
     "time": {"mode": "equilibrium", "duration_s": None, "sample_points": 10},
-<<<<<<< HEAD
     "electrolysis": None,
-=======
-    "electrolysis": None, "method": None,
->>>>>>> dev
 }
 
 DEFAULT_CONSTRAINTS = {"forbidden_products": [], "max_products": 10, "max_reaction_steps": 3,
@@ -345,16 +331,6 @@ def validate(req: dict[str, Any]) -> tuple[dict, list[str]]:
         cond["electrolysis"] = elec
     # ----------------------------------------------------
 
-<<<<<<< HEAD
-=======
-    from ..synthesis import MethodError, apply_conditions, validate_method
-    try:
-        cond["method"] = validate_method(cond.get("method"))
-    except MethodError as e:
-        raise ValidationError(str(e))
-    warnings.extend(apply_conditions(cond))
-
->>>>>>> dev
     prof = cond.get("temperature_profile")
     if prof:
         t = prof.get("type", "ramp")
@@ -391,23 +367,8 @@ def validate(req: dict[str, Any]) -> tuple[dict, list[str]]:
         raise ValidationError(f"kinetics_model: одно из {KINETICS}")
     if opts["uncertainty_method"] not in UNCERTAINTY:
         raise ValidationError(f"uncertainty_method: одно из {UNCERTAINTY}")
-<<<<<<< HEAD
 
     am = opts.get("activity_model") or solvent.get("activity_model") or "debye_huckel"
-=======
-    if opts["pipeline_mode"] not in PIPELINE:
-        raise ValidationError(f"pipeline_mode: одно из {PIPELINE}")
-    sep = opts.get("separation") or []
-    if isinstance(sep, str):
-        sep = [x.strip() for x in sep.split(",") if x.strip()]
-    from ..separation import METHODS as SEPARATION
-    for m in sep:
-        if m not in SEPARATION:
-            raise ValidationError(f"separation: одно из {SEPARATION} (получено {m!r})")
-    opts["separation"] = list(sep)
-
-    am = opts.get("activity_model") or solvent.get("activity_model") or "pitzer"
->>>>>>> dev
     if am not in ACTIVITY:
         raise ValidationError(f"activity_model: одно из {ACTIVITY}")
     if not opts.get("include_solvent_effects", True):

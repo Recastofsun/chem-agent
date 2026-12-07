@@ -103,12 +103,6 @@ def test_ramp_profile_points():
 
 def test_forbid_unsupported_solvent(agent):
     import pytest
-<<<<<<< HEAD
     from chem_agent.parser.validator import ValidationError
     with pytest.raises(ValidationError):
         agent.predict(reagents=[{"formula": "NaCl", "moles": 1}], conditions={"solvent": "benzene"})
-=======
-    # с v2.3 Agent.predict возвращает status=error вместо исключения ValidationError
-    r = agent.predict(reagents=[{"formula": "NaCl", "moles": 1}], conditions={"solvent": "benzene"}).data
-    assert r["status"] == "error" and "benzene" in r["message"]
->>>>>>> dev

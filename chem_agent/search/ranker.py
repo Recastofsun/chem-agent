@@ -7,12 +7,7 @@ import numpy as np
 
 from ..energy.database import Species
 from ..parser.formula import Composition, parse_formula
-<<<<<<< HEAD
 from ..parser.naming import display_formula, russian_name
-=======
-from ..parser.naming import ORGANIC_DISPLAY, display_formula, russian_name
-from .staged_balancer import is_complex_or_hydroxo
->>>>>>> dev
 from ..thermo.equilibrium import AQ, COND, GAS, SOLVENT
 from .hypotheses import WATER_KEY, ChemSystem
 
@@ -118,12 +113,7 @@ def analyze(system: ChemSystem, n: np.ndarray, reagent_keys: set | None = None) 
                 kind = "dissolved_gas" if s.key in GAS_LIKE else "molecule_aq"
             else:
                 kind = "ion"
-<<<<<<< HEAD
             products.append(ProductEntry(s.formula, s.phase, kind, float(d), s.key,
-=======
-            label = ORGANIC_DISPLAY.get(tuple((e, int(n)) for e, n in s.key[0])) if s.key[1] == 0 else None
-            products.append(ProductEntry(label or s.formula, s.phase, kind, float(d), s.key,
->>>>>>> dev
                                          species_idx=[i], name_ru=s.name_ru))
         # dissolved salts from final major ions
         if system.aqueous:
@@ -161,28 +151,8 @@ def analyze(system: ChemSystem, n: np.ndarray, reagent_keys: set | None = None) 
                         major.remove(i)
                         if j not in major:
                             major.append(j)
-<<<<<<< HEAD
             cats = [i for i in major if sp[i].charge > 0]
             ans = [i for i in major if sp[i].charge < 0]
-=======
-            # NH4+ и OH- из NH3 + H2O - водный аммиак, не соль: без этого NH4+ забирал долю Cl- у
-            # [Cu(NH3)4]2+ и в избытке аммиака "главным продуктом" становился NH4Cl (W-16)
-            _nh4 = next((i for i in major if sp[i].formula == "NH4+"), None)
-            _oh = next((i for i in major if sp[i].formula == "OH-"), None)
-            if _nh4 is not None and _oh is not None:
-                m = min(n[_nh4], n[_oh])
-                n[_nh4] -= m
-                n[_oh] -= m
-                major = [i for i in major if n[i] > sig]
-            cats = [i for i in major if sp[i].charge > 0]
-            ans = [i for i in major if sp[i].charge < 0]
-            # HS- (анион слабой кислоты H2S) не образует соли в присутствии сильнокислотного аниона:
-            # в кислой среде он протонируется до H2S (газ). Без этого FeS+H2SO4 давал побочную соль
-            # Fe(HS)2, а K2S+H2SO4 — KHS, и уравнение балансировалось дикими коэффициентами (W-37).
-            _STRONG_ANIONS = {"SO4-2", "Cl-", "Br-", "I-", "NO3-", "ClO4-", "NO2-", "F-"}
-            if any(sp[i].formula in _STRONG_ANIONS for i in ans):
-                ans = [i for i in ans if sp[i].formula not in ("HS-", "SH-")]
->>>>>>> dev
             Qc = sum(n[i] * sp[i].charge for i in cats)
             Qa = sum(-n[i] * sp[i].charge for i in ans)
             denom = max(Qc, Qa, 1e-300)
@@ -225,15 +195,8 @@ def analyze(system: ChemSystem, n: np.ndarray, reagent_keys: set | None = None) 
     covered = {i for p in products for i, _ in p.parts}
     products = [p for p in products if not (p.kind == "ion" and p.species_idx[0] in covered)]
     for p in products:
-<<<<<<< HEAD
         frac = min(1.0, p.moles / ref)
         p.score = WEIGHTS[p.kind] * (0.5 + 0.5 * frac)
-=======
-        frac = min(1.0, p.moles / ref_min)  # от лимитирующего реагента: 3 NaCl не перевешивают Fe(OH)3 (W-15)
-        p.score = WEIGHTS[p.kind] * (0.5 + 0.5 * frac)
-        if p.parts and any(is_complex_or_hydroxo(sp[i].key) for i, _ in p.parts):
-            p.score *= 1.2  # соль комплексного иона (Na2[Zn(OH)4]) важнее соли-зрителя NaNO3 (W-15)
->>>>>>> dev
     products.sort(key=lambda p: (-p.score, -p.moles, p.formula))
     if not products:
         occurred = False
