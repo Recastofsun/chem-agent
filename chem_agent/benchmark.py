@@ -58,3 +58,41 @@ def evaluate(agent, reactions: list[dict], k: int = 3, options: dict | None = No
 def load_reference(path: Path | None = None) -> list[dict]:
     p = path or PROJECT_DIR / "tests" / "fixtures" / "reactions.json"
     return json.loads(Path(p).read_text(encoding="utf-8-sig"))
+<<<<<<< HEAD
+=======
+
+
+# --- W-15: структурное сравнение уравнений (ТЗ 11.2) -------------------------------------------
+_MARK = {"↓": "s", "↑": "g"}
+
+
+def parse_equation(eq: str) -> dict:
+    """"a A + b B -> c C↓ + d D↑" -> {(сторона, ключ состава, фаза-метка): коэффициент / НОД}.
+    Метка: s (↓), g (↑), "" (раствор, жидкость). Формулы сравниваются по составу: NaCH3COO = CH3COONa."""
+    from math import gcd
+    out = {}
+    left, right = eq.split("->")
+    for side, part in (("L", left), ("R", right)):
+        for term in part.split(" + "):
+            term = term.strip()
+            if not term:
+                continue
+            coef, _, f = term.partition(" ") if term.split(" ")[0].isdigit() else ("1", "", term)
+            mark = ""
+            if f and f[-1] in _MARK:
+                mark, f = _MARK[f[-1]], f[:-1]
+            out[(side, parse_formula(f.strip()).key, mark)] = out.get((side, parse_formula(f.strip()).key, mark), 0) + int(coef)
+    g = 0
+    for v in out.values():
+        g = gcd(g, v)
+    return {k: v // g for k, v in out.items()} if g else out
+
+
+def equations_match(expected: str, actual: str | None) -> bool:
+    if not actual:
+        return False
+    try:
+        return parse_equation(expected) == parse_equation(actual)
+    except Exception:  # noqa: BLE001
+        return False
+>>>>>>> dev

@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 """Orchestrator: validation -> strategy -> equilibrium -> analysis -> uncertainty -> report."""
 from __future__ import annotations
 
@@ -159,6 +160,59 @@ class Result:
 
 # ----------------------------------------------------------------------------- agent
 class Agent:
+=======
+"""Оркестратор: validation -> strategy -> equilibrium -> analysis -> uncertainty -> report.
+
+Тяжёлые методы (равновесие, продукты, уравнения, электролиз, кинетика) вынесены
+в mixin-модули ``agent_*`` и в :mod:`chem_agent.cell`; здесь — только高点ка
+оркестрация: ``Agent.predict`` -> ``_run`` (сборка запроса, выбор стратегии,
+склейка результата) и ``_base_result`` (каркас ответа).
+"""
+from __future__ import annotations
+
+import copy
+import platform
+import time
+from typing import Any
+
+import numpy as np  # noqa: F401  (используется в _run через _Solver/массивы)
+
+from . import __version__, pipeline, synthesis
+from .agent_common import LN10, _Solver, _guess_phase, _species_G  # noqa: F401  (реэкспорт для обратной совместимости)
+from .agent_electrolysis import _ElectrolysisMixin
+from .agent_equations import _EquationsMixin
+from .agent_equilibrium import _EquilibriumMixin
+from .agent_kinetics import _KineticsMixin
+from .agent_products import _ProductsMixin
+from .agent_result import Result
+from .conditions import atmosphere as atm_mod
+from .conditions import ph as ph_mod
+from .conditions import solvent as solv_mod
+from .conditions.pressure import atm_to_bar
+from .energy.database import get_db
+from .energy.resolver import EnergyResolver
+from .parser.formula import parse_formula
+from .parser.validator import validate, ValidationError
+from .search.hypotheses import build_system
+from .search.ranker import KIND_RU, analyze
+from .search.rules import Reagent, RuleContext, evaluate
+from .thermo.activity import validity_warning
+from .thermo.gibbs import R, T0  # noqa: F401  (используется в _run и реэкспортируется)
+from .utils.hashing import deterministic_uuid, sha256_of
+
+STAGE_RU = {"dissociation": "диссоциация", "ionic": "ионная стадия", "complexation": "комплексообразование",
+            "association": "ассоциация"}
+SYNTH_RU = {"photochemical": "фотохимический", "sonochemical": "сонохимический",
+            "hydrothermal": "гидротермальный", "mechanochemical": "механохимический",
+            "sol_gel": "золь-гель"}
+
+
+class Agent(_EquilibriumMixin, _ProductsMixin, _EquationsMixin, _ElectrolysisMixin, _KineticsMixin):
+    """Главный класс прогноза химического поведения системы."""
+
+    P_OPEN_DRY = 1e-6  # бар: открытая сухая система, газообразные продукты уходят
+
+>>>>>>> dev
     def __init__(self, config: str | dict | None = None, offline: bool = True, db_path: str | None = None):
         from .config import load_config
         self.config = load_config(config)
@@ -180,18 +234,34 @@ class Agent:
             "constraints": request.get("constraints") or constraints or {},
             "options": request.get("options") or options or {}
         }
+<<<<<<< HEAD
         if "cell" in request:          
             raw["cell"] = request["cell"]
         try:
             req, warnings = validate(raw)
         except ValidationError as e:
             return Result({"status": "error", "message": str(e)})
+=======
+        if "cell" in request:
+            raw["cell"] = request["cell"]
+
+        from .utils.hashing import deterministic_uuid, sha256_of
+
+        inp_hash = sha256_of(raw)
+        reaction_id = deterministic_uuid(inp_hash)
+
+        try:
+            req, warnings = validate(raw)
+        except ValidationError as e:
+            return Result({"status": "error", "message": str(e), "reaction_id": reaction_id})
+>>>>>>> dev
 
         if req.get("mode") == "cell":
             return Result(self._run_cell(req, warnings))
 
         opts = {**self.config.get("options", {}), **raw["options"]}
         raw["options"] = opts
+<<<<<<< HEAD
         return Result(self._run(raw))
 
     # --- НОВЫЙ МЕТОД ДЛЯ ДВУХКАМЕРНОЙ ЯЧЕЙКИ -----------------------------------
@@ -347,6 +417,26 @@ class Agent:
             },
             "warnings": warnings,
         }
+=======
+        out = self._run(copy.deepcopy(raw))
+        zone = (out.get("synthesis") or {}).get("zone")
+        if zone and out.get("status") not in ("error", "unknown"):
+            zraw = synthesis.zone_request(raw, zone)  # горячие точки метода синтеза (W-06, W-08)
+            if zraw is not None:
+                hot = self._run(zraw)
+                if hot.get("status") not in ("error", "unknown"):
+                    out = synthesis.merge_zone(out, hot, zone)
+        return Result(out)
+
+    def _run_cell(self, req: dict, warnings: list[str]) -> dict:
+        """Двухкамерная электрохимическая ячейка.
+
+        Делегирует в :func:`chem_agent.cell.run_cell`; реализация вынесена из
+        ``agent.py`` чтобы основной модуль содержал только оркестрацию.
+        """
+        from .cell import run_cell
+        return run_cell(self, req, warnings)
+>>>>>>> dev
 
     # core ------------------------------------------------------------------------
     def _run(self, raw: dict) -> dict:
@@ -406,10 +496,22 @@ class Agent:
         if voltage_V > 0:
             warnings.append(f"Включен электролиз: приложено напряжение {voltage_V} В.")
 
+<<<<<<< HEAD
         is_open = (cond.get("atmosphere") or {}).get("mode") == "open"
         ctx = RuleContext(T=T, aqueous=aqueous, reagents=reagents, volume_L=float(cond["volume_L"]),
                           atmosphere_species=[parse_formula(f) for f in gases], open_system=is_open,
                           voltage_V=voltage_V)
+=======
+        synth = synthesis.analyze(cond.get("method"), reagents, T, cond)
+        if synth:
+            warnings.extend(synth["notes"])
+        is_open = (cond.get("atmosphere") or {}).get("mode") in ("open", "fixed")
+        ctx = RuleContext(T=T, aqueous=aqueous, reagents=reagents, volume_L=float(cond["volume_L"]),
+                          atmosphere_species=[parse_formula(f) for f in gases], open_system=is_open,
+                          voltage_V=voltage_V,
+                          catalyst=bool((cond.get("catalyst") or {}).get("formula")),
+                          initiated=bool(synth and synth.get("initiated")))
+>>>>>>> dev
         rules = evaluate(ctx, set(opts.get("disabled_rules") or []))
 
         resolver = EnergyResolver.from_request(self.db, req.get("known_energies"), req["reagents"],
@@ -418,7 +520,13 @@ class Agent:
         warnings.extend(resolver.warnings)
 
         system = build_system(all_species, reagents, T=T, P_bar=P_bar, aqueous=aqueous, water_kg=water_kg,
+<<<<<<< HEAD
                               rules=rules, atmosphere=gases, forbidden_products=cons.get("forbidden_products"))
+=======
+                              rules=rules, atmosphere=gases, forbidden_products=cons.get("forbidden_products"),
+                              allowed_products=synthesis.sol_gel.allowed_keys(synth),
+                              extra_forbidden_keys=synthesis.sol_gel.forbidden_keys(synth, all_species))
+>>>>>>> dev
         explanation.append({"step": "Сбор энергий",
                             "text": f"Кандидатов в продукты: {len(system.species)} частиц из локальной базы "
                                     f"({self.db.meta.get('species_count')} всего). Исключено: " +
@@ -431,6 +539,11 @@ class Agent:
             base["warnings"].append(base["message"])
             base["metadata"]["compute_time_s"] = round(time.perf_counter() - t_start, 3)
             return base
+<<<<<<< HEAD
+=======
+        if voltage_V > 0 and aqueous:  # W-15: электролиз - последовательные полуреакции, не равновесие
+            return self._electrolysis(base, reagents, water_kg, T, voltage_V, electrolysis, explanation, t_start)
+>>>>>>> dev
         if system.inert:
             warnings.append("Не участвуют в реакции (кинетика): " + ", ".join(r.formula for r in system.inert))
 
@@ -438,6 +551,7 @@ class Agent:
         fixed_I = cond["solvent"].get("ionic_strength_M") if aqueous else None
 
         atm = cond.get("atmosphere") or {}
+<<<<<<< HEAD
         is_open = atm.get("mode") == "open"
         if voltage_V > 0:
             is_open = True
@@ -447,6 +561,19 @@ class Agent:
             P_bar_solver = 1e-6
 
         solver = _Solver(system, T, P_bar_solver, opts["activity_model"], eps, fixed_I, voltage_V=voltage_V)
+=======
+        is_open = atm.get("mode") in ("open", "fixed")
+        if voltage_V > 0:
+            is_open = True
+        if atm.get("headspace_L", 0) > 100.0:
+            is_open = True
+
+        P_bar_solver = self.P_OPEN_DRY if is_open and (not gases or not aqueous) else P_bar
+
+        solver = _Solver(system, T, P_bar_solver, opts["activity_model"], eps, fixed_I, voltage_V=voltage_V)
+        if P_bar_solver < 1e-3:
+            self._no_sublimation(solver, warnings)
+>>>>>>> dev
         self._self_equilibrated_initial(solver, system)
         methods += ["Gibbs minimization (dual barrier + Newton)", "CRC Handbook", "NBS-1982"]
         if aqueous:
@@ -454,6 +581,7 @@ class Agent:
                 "ideal": "ideal",
                 "debye_huckel": "Debye-Huckel (extended)",
                 "davies": "Davies",
+<<<<<<< HEAD
                 "pitzer": "Davies (Pitzer недоступен)",
                 "sit": "SIT (Specific Ion Interaction)"
             }
@@ -471,10 +599,36 @@ class Agent:
             base["status"] = "error"
             base["message"] = str(e)
             return base
+=======
+                "pitzer": "Pitzer (Harvie-Moller-Weare 1984)",
+                "sit": "SIT (Specific Ion Interaction)"
+            }
+            methods.append(act_names.get(opts["activity_model"], opts["activity_model"]))
+        if any(s.source.startswith("user") for s in system.species):
+            methods.append("user energies")
+        if synth and synth.get("initiated"):
+            methods.append("Photochemical initiation (photolysis threshold hc/λ)")
+
+        pipe = pipeline.run(solver, lambda warm: self._equilibrium(solver, titration, warm), opts["pipeline_mode"])
+        base["pipeline"] = pipe.report
+        if pipe.status == "unknown":
+            base["status"] = "unknown"
+            base["message"] = ("неизвестно: равновесие не найдено ни прямым расчетом, ни по этапам Pipeline"
+                               + (f" ({pipe.error})" if pipe.error else ""))
+            base["warnings"].append(base["message"])
+            base["metadata"]["compute_time_s"] = round(time.perf_counter() - t_start, 3)
+            return base
+        eq, b_used = pipe.eq, pipe.b_used
+        if b_used is not None:
+            self._register_titrant(solver, system, b_used, titration, eq, warnings)
+        if pipe.report.get("fallback") == "warm_restart":
+            warnings.append("Полный расчет равновесия не сошелся с нуля: повторен от состава этапов Pipeline")
+>>>>>>> dev
         n = eq.n
         for m in eq.messages:
             warnings.append(m)
 
+<<<<<<< HEAD
         _SPONTANEOUS_GAS_PAIRS = (
             {"NH3", "HCl"}, {"NH3", "HBr"}, {"NH3", "HI"},
             {"NO", "O2"},
@@ -493,6 +647,12 @@ class Agent:
             warnings.append("Смесь газов при T < 700 K без катализатора не реагирует самопроизвольно(нужна искра, пламя или освещение): реакция считается не идущей")
         an = analyze(system, n)
         if _gas_mix_no_igniter:
+=======
+        if rules.no_reaction:  # правило gas_mix_no_igniter (rules.yaml)
+            warnings.append("Смесь газов при T < 700 K без катализатора не реагирует самопроизвольно(нужна искра, пламя или освещение): реакция считается не идущей")
+        an = analyze(system, n)
+        if rules.no_reaction:
+>>>>>>> dev
             an.reaction_occurred = False
             an.products = []
         products = self._products(solver, an, eq, cons)
@@ -522,6 +682,11 @@ class Agent:
             max_I = limits.get(opts["activity_model"], 1.0)
             if eq.ionic_strength > max_I:
                 reliability.append(f"ионная сила {eq.ionic_strength:.1f} моль/кг: модель '{opts['activity_model']}' не применима (лимит {max_I} М)")
+<<<<<<< HEAD
+=======
+        if synth and synth.get("water_state") == "supercritical":
+            reliability.append("сверхкритическая вода: модели жидкой воды не применимы")
+>>>>>>> dev
         if aqueous and "минус объем" in water_note and water_kg <= 0.05 * float(cond["volume_L"]) * 1.001:
             reliability.append("растворенные вещества занимают почти весь объем: оценка массы воды не работает, "
                                "задайте conditions.water_kg")
@@ -535,7 +700,23 @@ class Agent:
                                     f"Итераций: {eq.iterations}, невязка баланса масс {eq.residual:.1e}."})
         for rf in rules.fired:
             explanation.append({"step": f"Правило: {rf['title']}", "text": rf["why"], "rule": rf["id"]})
+<<<<<<< HEAD
 
+=======
+        if opts["pipeline_mode"] == "detailed":
+            explanation.extend(pipeline.explain(pipe.report))
+            for e in equations:
+                for st in e.get("stages") or []:
+                    explanation.append({"step": f"Стадия уравнения ({STAGE_RU.get(st['stage'], st['stage'])})",
+                                        "text": st["equation"]})
+
+        if synth:
+            explanation.append({"step": f"Метод синтеза: {SYNTH_RU.get(synth['method'], synth['method'])}",
+                                "text": "; ".join(synth["notes"])})
+            if synth.get("initiated") and not an.reaction_occurred:
+                warnings.append("Фотолиз идет, но равновесие не сдвигается: продукты эндергоничны и рекомбинируют "
+                                "в темноте. Фотостационарное состояние равновесная модель не описывает")
+>>>>>>> dev
         if not an.reaction_occurred:
             explanation.append({"step": "Вывод", "text": "Состав после смешивания совпадает с исходным: "
                                 "реакция термодинамически не выгодна или запрещена кинетическими правилами."})
@@ -583,17 +764,47 @@ class Agent:
             "thermo": tscan,
             "explanation": explanation,
             "rules_fired": rules.fired,
+<<<<<<< HEAD
         })
         base["summary"] = {
+=======
+            "synthesis": synth,
+        })
+        summary_data = {
+>>>>>>> dev
             "main_product": products[0]["formula"] if products else None,
             "main_product_kind": products[0]["kind"] if products else None,
             "delta_G_kJ_mol": main_eq["delta_G_kJ_mol"] if main_eq else None,
             "delta_G_uncertainty": main_eq["delta_G_uncertainty"] if main_eq else None,
+<<<<<<< HEAD
             "confidence": confidence,
+=======
+            # W-35: posterior_probability
+            "posterior_probability": unc.get("posterior_probability") if unc else None,
+            "confidence": confidence,  # alias
+>>>>>>> dev
             "reaction_occurred": an.reaction_occurred,
             "pH": self._pH(solver, eq),
             "ionic_strength_M": eq.ionic_strength if aqueous else None,
         }
+<<<<<<< HEAD
+=======
+
+        if unc:
+            if unc.get("delta_G") and unc["delta_G"].get("credible_interval_95") is not None:
+                summary_data["delta_G_95_CI"] = unc["delta_G"]["credible_interval_95"]
+            if unc.get("delta_G_analytical_95_CI") is not None:
+                summary_data["delta_G_analytical_95_CI"] = unc["delta_G_analytical_95_CI"]
+            if unc.get("pH") and unc["pH"].get("credible_interval_95") is not None:
+                summary_data["pH_95_CI"] = unc["pH"]["credible_interval_95"]
+            if unc.get("products") and len(unc["products"]) > 0 and unc["products"][0].get("credible_interval_95") is not None:
+                summary_data["main_product_moles_95_CI"] = unc["products"][0]["credible_interval_95"]
+
+        base["summary"] = summary_data
+        if opts.get("separation"):  # W-13: разделение равновесного состава
+            from .separation import separate
+            base["separation"] = separate(base, opts["separation"], self.db)
+>>>>>>> dev
         base["metadata"]["methods_used"] = sorted(set(methods), key=methods.index)
         base["metadata"]["compute_time_s"] = round(time.perf_counter() - t_start, 3)
         return base
@@ -624,6 +835,7 @@ class Agent:
             },
         }
 
+<<<<<<< HEAD
     def _self_equilibrated_initial(self, solver: _Solver, system: ChemSystem) -> None:
         if not system.aqueous or len(system.reagents) < 2:
             return
@@ -1095,3 +1307,8 @@ class Agent:
 
 def predict(request: dict, **kw) -> Result:
     return Agent(**kw).predict(request=request)
+=======
+
+def predict(request: dict, **kw) -> Result:
+    return Agent(**kw).predict(request=request)
+>>>>>>> dev

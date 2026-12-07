@@ -11,7 +11,11 @@ client = TestClient(app)
 
 def test_health_version():
     assert client.get("/health").json()["status"] == "ok"
+<<<<<<< HEAD
     assert client.get("/version").json()["version"] == "1.0.0"
+=======
+    assert client.get("/version").json()["version"] == "2.5.0"
+>>>>>>> dev
 
 
 def test_predict_and_reports():
@@ -30,7 +34,15 @@ def test_predict_and_reports():
 
 def test_validation_error():
     r = client.post("/predict", json={"reagents": [{"formula": "Qq", "moles": 1}]})
+<<<<<<< HEAD
     assert r.status_code == 422
+=======
+    assert r.status_code == 200  # API возвращает 200 с status="error"
+    data = r.json()
+    assert data["status"] == "error"
+    assert "reaction_id" in data
+    assert "Qq" in data["message"]  # Сообщение об ошибке содержит неизвестный элемент
+>>>>>>> dev
 
 
 def test_databases_models_ui():

@@ -18,11 +18,20 @@ def test_get_version_ok(bridge):
     assert res["error"] is None
     assert res["data"]["version"] == APP_VERSION
 
+<<<<<<< HEAD
 def test_predict_not_implemented(bridge):
     res = bridge.predict(["HCl"])
     assert res["status"] == "error"
     assert res["data"] is None
     assert res["error"]["code"] == "NOT_IMPLEMENTED"
+=======
+def test_predict_rejects_non_dict(bridge):
+    # predict реализован (v2.0); не-объект отклоняется до вызова ядра
+    res = bridge.predict(["HCl"])
+    assert res["status"] == "error"
+    assert res["data"] is None
+    assert res["error"]["code"] == "INVALID_REQUEST"
+>>>>>>> dev
 
 def test_ok_shape(bridge):
     res = bridge._ok({"test": 1})

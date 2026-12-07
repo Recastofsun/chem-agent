@@ -64,10 +64,19 @@ def is_organic(sp_elements: dict) -> bool:
     o = sp_elements.get("O", 0)
     if c == 0:
         return False
+<<<<<<< HEAD
     # Small C1-C2 hydrocarbons: methane, acetylene, ethylene, ethane — inorganic-chemistry products
     if c == 1 and h >= 1 and o == 0:
         return False  # CH4
     if c == 2 and h >= 2 and o == 0:
+=======
+    # Small C1-C2 hydrocarbons: methane, acetylene, ethylene, ethane — inorganic-chemistry products.
+    # Только углеводороды: CH3CN, CH3Cl, CH3NH2 - органика (W-15: ацетонитрил проходил как неорганика)
+    hydrocarbon = set(sp_elements) <= {"C", "H"}
+    if c == 1 and h >= 1 and o == 0 and hydrocarbon:
+        return False  # CH4
+    if c == 2 and h >= 2 and o == 0 and hydrocarbon:
+>>>>>>> dev
         return False  # C2H2, C2H4, C2H6
     if c == 2 and h == 0 and o == 0:
         return False  # C2 carbides
@@ -152,11 +161,22 @@ def nominal_species_for_reagent(db_species: list[Species], comp: Composition, ph
 def build_system(db_species: list[Species], reagents: list[Reagent], *, T: float, P_bar: float,
                  aqueous: bool, water_kg: float, rules: RuleOutcome,
                  atmosphere: dict[str, float] | None = None, forbidden_products: list[str] | None = None,
+<<<<<<< HEAD
                  extra_forbidden_keys: set | None = None) -> ChemSystem:
+=======
+                 extra_forbidden_keys: set | None = None, allowed_products: set | None = None) -> ChemSystem:
+>>>>>>> dev
     notes: list[str] = []
     inert = [r for r in reagents if r.comp.key in rules.inert_formulas]
     active = [r for r in reagents if r.comp.key not in rules.inert_formulas]
     reagent_keys = {r.comp.key for r in active}
+<<<<<<< HEAD
+=======
+    # ионы, на которые диссоциирует реагент, - не новые частицы: ClO4- из HClO4 не запрещается
+    # правилом no_perchlorate, CN- из KCN - правилами о цианидах (W-15)
+    from .staged_balancer import dissociate
+    dissociated = {k for r in active for k in dissociate(r.comp.key)} if aqueous else set()
+>>>>>>> dev
     atm_keys = {parse_formula(f).key for f in (atmosphere or {})}
     elements: set[str] = set()
     for r in active:
@@ -173,7 +193,12 @@ def build_system(db_species: list[Species], reagents: list[Reagent], *, T: float
         excluded[reason] = excluded.get(reason, 0) + 1
         return False
 
+<<<<<<< HEAD
     organic_reagents = [r for r in active if is_organic(r.comp.as_dict)]
+=======
+    from .rules import RuleContext
+    organic_reagents = [r for r in active if RuleContext.is_organic(r.comp)]  # с солями органических кислот
+>>>>>>> dev
     hydroxide_metals: dict[str, set] = {}
     AMMINE_METALS = ("Cu", "Zn", "Ni", "Co", "Ag", "Cd", "Hg")
     _nh3_key = parse_formula("NH3").key
@@ -204,6 +229,11 @@ def build_system(db_species: list[Species], reagents: list[Reagent], *, T: float
             if s.phase == "s" and s.charge == 0 and set(els) - {"O", "H"} and len(set(els) - {"O", "H"}) == 1 \
                     and els.get("O") == els.get("H") and els.get("O"):
                 m = next(iter(set(els) - {"O", "H"}))
+<<<<<<< HEAD
+=======
+                if not is_metal(m):  # Si(OH)4, B(OH)3 - оксокислоты, а не гидроксиды: SiO2 не запрещаем (W-09)
+                    continue
+>>>>>>> dev
                 st = oxidation_states(s.elements, 0) or {}
                 hydroxide_metals.setdefault(m, set()).add(round(st.get(m, 0), 3))
 
@@ -227,7 +257,11 @@ def build_system(db_species: list[Species], reagents: list[Reagent], *, T: float
         if not all(e in elements for e, _ in s.elements):
             return False
         els = dict(s.elements)
+<<<<<<< HEAD
         present = s.key in reagent_keys or s.key in atm_keys
+=======
+        present = s.key in reagent_keys or s.key in atm_keys or s.key in dissociated
+>>>>>>> dev
         if s.key in forbidden and not present:
             return skip("запрещено пользователем")
         if aqueous:
@@ -240,6 +274,14 @@ def build_system(db_species: list[Species], reagents: list[Reagent], *, T: float
                 return False
         if s.key in rules.forbid_new and not present:
             return skip("кинетическое правило")
+<<<<<<< HEAD
+=======
+        if rules.forbid_new and not present and s.charge == 0 and s.phase in ("s", "aq") and len(els) > 1:
+            # W-16: соль запрещенного иона (NaHCOO(тв) при запрете HCOO-) тоже не образуется
+            parts = dissociate(s.key)
+            if len(parts) > 1 and any(k in rules.forbid_new and k not in dissociated for k in parts):
+                return skip("кинетическое правило (ион соли)")
+>>>>>>> dev
         if "radicals" in rules.forbid_new_class and not present and s.key not in STABLE_RADICALS and (
                 is_radical(s.elements, s.charge) or (s.phase == "g" and len(els) == 1 and sum(els.values()) == 1
                                                       and not is_metal(next(iter(els))))):
@@ -276,7 +318,11 @@ def build_system(db_species: list[Species], reagents: list[Reagent], *, T: float
                     continue # Пропускаем, они обрабатываются отдельно
                 if not present and classifier.classify(s.comp, cls):
                     return skip(f"класс {cls} запрещен")
+<<<<<<< HEAD
         if organic_reagents and is_organic(els) and not present:
+=======
+        if organic_reagents and is_organic(els) and not present and s.key not in (allowed_products or ()):
+>>>>>>> dev
             # allow only conjugate acid/base forms of organic reagents
             ok = False
             for r in organic_reagents:
@@ -365,9 +411,20 @@ def headspace_gas(atmosphere: dict | None, headspace_L: float, P_atm: float, T: 
     """Moles of each atmospheric gas in the headspace (ideal gas)."""
     if not atmosphere or headspace_L <= 0:
         return {}
+<<<<<<< HEAD
     comp = atmosphere.get("composition") or {}
     total = P_atm * headspace_L / (R_GAS * T)
     s = sum(v for v in comp.values() if v)
+=======
+    comp = dict(atmosphere.get("composition") or {})
+    total = P_atm * headspace_L / (R_GAS * T)
+    s = sum(v for v in comp.values() if v)
+    if 0 < s < 1.0 - 1e-6:
+        # Доли - мольные доли (парциальные давления / P). Остаток - балластный газ, считаем N2.
+        # Без него {"CO2": 3e-4} нормировалось в чистый CO2 под 1 атм.
+        comp["N2"] = (comp.get("N2") or 0.0) + (1.0 - s)
+        s = 1.0
+>>>>>>> dev
     out = {}
     for f, x in comp.items():
         if not x or f in ("Ar", "He", "Ne"):

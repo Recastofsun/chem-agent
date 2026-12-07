@@ -1,6 +1,7 @@
 .venv/
 __pycache__/
 *.pyc
+<<<<<<< HEAD
 .pytest_cache/
 chem-agent-offline-*.zip
 tests/fixtures/outputs/*
@@ -28,3 +29,11 @@ self_test.bat
 self_test.ps1 
 run_server.bat 
 run_server.py
+=======
+/build/
+/dist/
+/reports/
+/report/
+/offline_cache/
+.pytest_cache/
+>>>>>>> dev

@@ -6,7 +6,11 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 from chem_agent.agent import Agent
 
 def main():
+<<<<<<< HEAD
     agent = Agent(offline=True)
+=======
+    agent = Agent(offline=True, db_path='chem_agent/data/phreeqc.db')
+>>>>>>> dev
     bench_file = Path(__file__).parent.parent / "tests" / "fixtures" / "phreeqc_benchmark.json"
     cases = json.loads(bench_file.read_text(encoding="utf-8"))
 
@@ -45,7 +49,16 @@ def main():
             
             else:
                 # ФИКС: Ищем в final_composition
+<<<<<<< HEAD
                 comp = {p["formula"]: p["final_mol"] for p in data.get("final_composition", [])}
+=======
+                # PHREEQC отдает моляльность: растворенные частицы делим на массу оставшейся воды
+                # (гипс связывает 2 H2O на моль, вода убывает).
+                fc = data.get("final_composition", [])
+                water_kg = sum(p["final_mol"] for p in fc if p["formula"] == "H2O" and p["phase"] == "l") * 0.018015268
+                comp = {p["formula"]: p["final_mol"] / water_kg if p["phase"] == "aq" and water_kg > 0 else p["final_mol"]
+                        for p in fc}
+>>>>>>> dev
                 summary = data.get("summary", {})
                 
                 for key, exp_val in case["expected"].items():

@@ -11,7 +11,12 @@ def _ctx(formulas, T=298.15, aqueous=True, V=1.0):
 
 
 def test_is_organic():
+<<<<<<< HEAD
     assert is_organic({"C": 1, "H": 4})
+=======
+    assert not is_organic({"C": 1, "H": 4})        # CH4: C1-C2 углеводороды считаются неорганикой (hypotheses.py)
+    assert is_organic({"C": 3, "H": 8})
+>>>>>>> dev
     assert is_organic({"C": 2, "H": 4, "O": 2})
     assert not is_organic({"C": 1, "H": 1, "O": 3})   # HCO3-
     assert not is_organic({"C": 1, "O": 2})
