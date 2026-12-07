@@ -164,6 +164,12 @@ def analyze(system: ChemSystem, n: np.ndarray, reagent_keys: set | None = None) 
                 major = [i for i in major if n[i] > sig]
             cats = [i for i in major if sp[i].charge > 0]
             ans = [i for i in major if sp[i].charge < 0]
+            # HS- (анион слабой кислоты H2S) не образует соли в присутствии сильнокислотного аниона:
+            # в кислой среде он протонируется до H2S (газ). Без этого FeS+H2SO4 давал побочную соль
+            # Fe(HS)2, а K2S+H2SO4 — KHS, и уравнение балансировалось дикими коэффициентами (W-37).
+            _STRONG_ANIONS = {"SO4-2", "Cl-", "Br-", "I-", "NO3-", "ClO4-", "NO2-", "F-"}
+            if any(sp[i].formula in _STRONG_ANIONS for i in ans):
+                ans = [i for i in ans if sp[i].formula not in ("HS-", "SH-")]
             Qc = sum(n[i] * sp[i].charge for i in cats)
             Qa = sum(-n[i] * sp[i].charge for i in ans)
             denom = max(Qc, Qa, 1e-300)

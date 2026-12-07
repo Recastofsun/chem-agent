@@ -22,7 +22,7 @@ def test_rules_yaml_is_5_to_7_fundamental():
 
 def test_kinetic_rules_from_db():
     rules = load_kinetic_rules()
-    assert len(rules) == 33  # 29 из v2.4 + organic_skeleton_lowT (W-04), aluminosilicate_lowT (W-07), cyanide_no_hydrolysis (W-15), sulfate_only_inert (W-16)
+    assert len(rules) == 35  # 29 из v2.4 + organic_skeleton_lowT (W-04), aluminosilicate_lowT (W-07), cyanide_no_hydrolysis (W-15), sulfate_only_inert (W-16), mn_sulfide_over_hydroxide + sn_aqueous_stops_at_ii (W-16 P221-P230/R135-R140/r11)
     ids = {r["id"] for r in rules}
     assert not ids & {r["id"] for r in load_rules()}
     assert len(ids) == len(rules)  # дубль carbide_hydrolysis_acetylene объединен

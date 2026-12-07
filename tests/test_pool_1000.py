@@ -20,7 +20,7 @@ def test_pool_1000_accuracy_and_disputed():
     rep = run(PROJECT_DIR / "data" / "pool_1000.json")
     failed = sorted(r["id"] for r in rep["rows"] if not r["ok"])
     disputed = json.loads((PROJECT_DIR / "data" / "pool_disputed_1000.json").read_text(encoding="utf-8"))
-    assert rep["accuracy"] >= 0.975 and failed == sorted(r["id"] for r in disputed)
+    assert rep["accuracy"] >= 0.98 and failed == sorted(r["id"] for r in disputed)
     assert all(r["reason"] != "не разобрано" for r in disputed)
 
 

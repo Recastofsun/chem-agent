@@ -158,8 +158,10 @@ class RuleContext:
             return not self.has(arg) and not any(a.key == parse_formula(arg).key for a in self.atmosphere_species)
         if name == "reagent_present":
             return self.has(arg)
-        if name == "reagents_present": 
+        if name == "reagents_present":
             return all(self.has(f) for f in arg)
+        if name == "any_reagent":
+            return any(self.has(f) for f in arg)
         if name == "reagent_class":
             return self.has_class(arg)
         if name == "open_system":
