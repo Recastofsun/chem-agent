@@ -19,7 +19,7 @@ jobs:
 
     env:
       # Тот же офлайн-режим, что и в tests/conftest.py: никаких сетевых вызовов,
-      # детерминированные случайности. Дублируется здесь, чтобы_guard сработал
+      # детерминированные случайности. Дублируется здесь, чтобы guard сработал
       # ещё до импорта conftest (на случай subprocess-тестов в test_offline.py).
       CHEM_AGENT_OFFLINE: "1"
       CHEM_AGENT_DETERMINISTIC: "1"
@@ -27,10 +27,10 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Python 3.11
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.11"
           cache: pip
@@ -58,7 +58,7 @@ jobs:
 
       - name: Upload coverage artifact (если собран)
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: coverage-${{ github.run_id }}
           path: |
