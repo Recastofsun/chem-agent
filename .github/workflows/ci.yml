@@ -30,16 +30,17 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Setup Python 3.11
+        # Кэш pip ОТКЛЮЧЁН: actions/setup-python@v7 с cache: pip падает на
+        # requirements.txt, содержащих PEP 508 environment markers
+        # (у нас pythonnet==3.0.5 ; sys_platform == "win32"). Кэш для 10 пакетов
+        # не даёт существенного ускорения, поэтому проще жить без него, чем
+        # ловить edge-cases в парсере setup-python.
         uses: actions/setup-python@v7
         with:
           python-version: "3.11"
-          cache: pip
-          cache-dependency-path: |
-            requirements.txt
-            requirements-dev.txt
 
-      - name: Upgrade pip
-        run: python -m pip install --upgrade pip
+      - name: Upgrade pip & build tooling
+        run: python -m pip install --upgrade pip setuptools wheel
 
       - name: Install dependencies
         # requirements.txt несёт маркеры sys_platform == 'win32' для pywebview/pythonnet —
