@@ -7,3 +7,9 @@ __pycache__/
 /report/
 /offline_cache/
 .pytest_cache/
+
+# Coverage (CI артефакты pytest-cov)
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/

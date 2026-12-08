@@ -1,5 +1,22 @@
 # CHANGELOG
 
+## 8 декабря 2026 — CI: GitHub Actions для прогона тестов (приоритет 1 из карты слабых мест)
+
+### Контекст
+Из карты слабых мест TZ v2.4: 43 тест-файла прогонялись вручную, фикс W-37 (сульфиды) однажды откатывался и всплыл только при падении pool_1000. Нужен автоматический прогон на каждый push/PR.
+
+### Added
+- `.github/workflows/ci.yml` — workflow на `ubuntu-latest` / Python 3.11, триггеры: push в `main`/`dev` и PR в `main`. Шаги: checkout → setup-python с кэшем pip → install `requirements.txt` + `requirements-dev.txt` → `pytest`. `concurrency.cancel-in-progress: true` отменяет устаревшие прогоны того же PR.
+- `requirements-dev.txt` — dev-зависимости, отсутствовавшие в репо (хотя `requirements.txt` уже ссылался на них в комментарии): `pytest>=8`, `pytest-timeout>=2.3`, `pytest-cov>=5.0`, `fastapi>=0.110`, `httpx>=0.27` (для `test_api.py`, который скипался через `importorskip`), `ruff>=0.5` (задел на приоритет «код-stylistic»).
+- `pytest.ini` — pytest-конфиг в корне (раньше отсутствовал): `testpaths = tests`, `--strict-markers`, `--tb=short`, `timeout = 300` (защита от зависаний `test_offline.py`, который блокирует сокеты), маркер `slow`, `filterwarnings` для шума numpy/scipy.
+- `.gitignore`: добавлены `.coverage`, `coverage.xml`, `htmlcov/` (артефакты `pytest-cov`).
+
+### Notes
+- Локальный прогон полного набора с новым конфигом: **520 passed in 160 s** — CI уложится в `timeout-minutes: 15` с запасом.
+- Ядро НЕ импортирует `pywebview`/`bottle`/`pythonnet` — они нужны только десктоп-UI и помечены `sys_platform == 'win32'` в `requirements.txt`, на Linux CI пропускаются. Windows runner в матрице не нужен: `test_windows_paths` проверяет long-path API, а не сам GUI.
+- Версии в `requirements-dev.txt` — нижние границы (`>=`), а не pin: CI должен ловить регрессии при обновлении мажоров. `requirements.txt` остаётся pinned (для офлайн-сборки .exe).
+- Намеренно НЕ включено в этот приоритет: linting-шаг (первый прогон будет красным из-за style-нарушений в существующем коде — отдельная задача), coverage-gating (сначала собрать метрику), установка пакета через `pyproject.toml` (его нет, импорт через `sys.path.insert` в `conftest.py`).
+
 ## 7 декабря 2026 — Починка 12 лишних падений pool_1000 (test_pool_1000_accuracy_and_disputed)
 
 ### Контекст
