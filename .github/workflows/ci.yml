@@ -57,10 +57,31 @@ jobs:
         # игнорируется осознанно. Первый прогон линта — 18.12.2026, см. CHANGELOG.
         run: ruff check .
 
+      - name: Install package (pip install .)
+        # Приоритет 4: до сих пор тесты шли через sys.path-хак в conftest.py,
+        # а упаковка (pyproject.toml) не проверялась вовсе. Ставим пакет так,
+        # как это сделал бы пользователь. Core-deps (numpy/scipy/jinja2/yaml)
+        # уже установлены предыдущим шагом, PyPI-трафика почти нет.
+        run: pip install .
+
+      - name: Smoke test installed package
+        # Гоняем ИЗ /tmp: если бы установка сломалась, chem_agent мог бы
+        # грузиться из checkout (sys.path), и дефект упаковки остался бы
+        # незамеченным. Вне checkout это исключено.
+        working-directory: /tmp
+        env:
+          CHEM_AGENT_OFFLINE: "1"
+        run: |
+          chem-agent version
+          python -c "import chem_agent; assert 'site-packages' in chem_agent.__file__, chem_agent.__file__"
+          chem-agent predict --reagents "NaOH:1,HCl:1" | head -3
+
       - name: Run tests
         # pytest.ini в корне задаёт testpaths, --strict-markers, timeout=300.
         # -p no:cacheprovider — не плодить .pytest_cache между запусками на runner.
-        run: python -m pytest -p no:cacheprovider
+        # --cov (приоритет 4): baseline-метрика без гейтинга — пороги введём,
+        # когда накопится история. Артефакт забирает шаг Upload coverage.
+        run: python -m pytest -p no:cacheprovider --cov=chem_agent --cov-report=xml --cov-report=term-missing:skip-covered --cov-report=html
 
       - name: Upload coverage artifact (если собран)
         if: always()

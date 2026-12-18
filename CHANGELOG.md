@@ -1,5 +1,33 @@
 # CHANGELOG
 
+## 18 декабря 2026 — Приоритет 4 (упаковка + coverage): pip install . и метрика покрытия в CI
+
+### Контекст
+Два отложенных пункта из границ приоритета 1 (см. DEVLOG 8 декабря): «установка пакета через pyproject.toml» и «coverage-gating — сначала собрать метрику». Аудит вскрыл: `pyproject.toml` существовал с initial commit, но CI его ни разу не проверял (тесты шли через `sys.path.insert`-хак в `conftest.py`), coverage не собирался вообще (`--cov` нигде, хотя шаг Upload coverage artifact в ci.yml и `pytest-cov` в dev-зависимостях были заготовлены заранее), а сам pyproject врал: версия `1.0.0` против `__version__ = "2.5.0"` и fastapi/uvicorn/pydantic как core-зависимости, которые ядро не импортирует (их трогает только dev-only `chem_agent/api/`).
+
+### Changed
+- `pyproject.toml`:
+  - версия теперь `dynamic = ["version"]` из `chem_agent.__version__` — расхождение версий устранено навсегда;
+  - core-зависимости сокращены до реально импортируемых ядром: `numpy`, `scipy`, `Jinja2`, `PyYAML` (проверено grep по import);
+  - fastapi/uvicorn/pydantic → extra `[api]` (REST-режим — опция, ядро работает без них);
+  - убран мёртвый `[tool.pytest.ini_options]` (pytest.ini в корне имеет приоритет, дубль вводил в заблуждение);
+  - setuptools>=77 (требование `license-files`);
+- `.github/workflows/ci.yml` — два новых шага:
+  - **Install package (pip install .)** — упаковка проверяется каждым прогоном;
+  - **Smoke test installed package** — запуск ИЗ `/tmp` (вне checkout): `chem-agent version`, проверка `site-packages` в пути импорта, `predict NaOH+HCl`. Вне дерева репо исключён ложный зелёный, когда `chem_agent` грузится из checkout мимо установленного пакета;
+- `.github/workflows/ci.yml` — шаг Run tests теперь с `--cov=chem_agent --cov-report=xml --cov-report=term-missing:skip-covered --cov-report=html`. Гейтинга НЕТ: baseline-метрика без порога, порог вводить после накопления истории (правило «линт не блокирует CI, а растёт»);
+- `.gitignore`: `*.egg-info/` (после `pip install .` в репо остаётся `chem_agent.egg-info/` — без записи `git add -A` утащил бы его в коммит).
+
+### Baseline покрытия (18.12.2026, 536 тестов)
+- **TOTAL: 84%** (6786 statements, 1116 промахов). Артефакт CI (`coverage.xml` + `htmlcov/`) теперь реально генерируется.
+- Худшие файлы: `data/build.py` 209 пропущенных строк (сервисный генератор БД), `cli.py` 177 (меряется CI smoke-тестом, но не unit-тестами), `thermo/equilibrium.py` 78 (численные fallback-ветки), `api/bridge.py` 63, `logging_setup.py` 59, `uncertainty/bootstrap.py` 0% (модуль-заглушка).
+- Решение по порогу: НЕ вводить `--cov-fail-under` сейчас. 84% — фиксация отправной точки; гейтинг — следующая итерация, когда видно динамику.
+
+### Verified
+- E2E в чистом venv (Python 3.11.18, как runner): `pip install .` → пакет грузится из site-packages, БД (1451 веществ) внутри пакета, `chem-agent version/databases/predict` работают вне дерева репо.
+- Полный прогон: 536 passed с coverage за 224 с (лимит `timeout-minutes: 15` — запас 4×).
+- `ruff check .` — чисто; все файлы LF.
+
 ## 18 декабря 2026 — Приоритет 3 («код-stylistic»): ruff-линтинг подключён к CI, кодовая база очищена
 
 ### Контекст

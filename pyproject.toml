@@ -1,21 +1,38 @@
+# ============================================================
+# chem-agent — упаковка (приоритет 4: установка пакета в CI)
+# ------------------------------------------------------------
+# Единственный источник версии — chem_agent/__init__.py (dynamic),
+# чтобы pyproject и __version__ никогда не расходились.
+#
+# Core-зависимости = только то, что импортирует ядро (grep по import):
+# numpy, scipy, jinja2, yaml. FastAPI/uvicorn/pydantic трогает только
+# dev-only chem_agent/api/ — вынесены в extra [api].
+# Версии зеркалируют requirements.txt (оффлайн-воспроизводимость).
+# ============================================================
+
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "chem-agent"
-version = "1.0.0"
+dynamic = ["version"]
 description = "Локальный офлайн-предсказатель продуктов неорганических реакций (минимизация энергии Гиббса)"
 readme = "README.md"
 requires-python = ">=3.11,<3.12"
-license = {text = "MIT"}
+license = "MIT"
+license-files = ["LICENSE"]
 dependencies = [
-  "numpy==2.4.4", "scipy==1.17.1", "Jinja2==3.1.6", "PyYAML==6.0.3",
-  "fastapi==0.118.0", "uvicorn==0.46.0", "pydantic==2.13.3",
+  "numpy==2.4.4",
+  "scipy==1.17.1",
+  "Jinja2==3.1.6",
+  "PyYAML==6.0.3",
 ]
 
 [project.optional-dependencies]
-dev = ["pytest==9.1.1", "httpx==0.28.1"]
+# REST-режим (chem_agent/api/server.py): uvicorn chem_agent.api.server:app.
+# Ядро эти пакеты не импортирует — без extra всё, кроме api/, работает.
+api = ["fastapi>=0.110", "uvicorn>=0.27", "pydantic>=2"]
 
 [project.scripts]
 chem-agent = "chem_agent.cli:main"
@@ -23,8 +40,11 @@ chem-agent = "chem_agent.cli:main"
 [tool.setuptools.packages.find]
 include = ["chem_agent*"]
 
-[tool.setuptools.package-data]
-chem_agent = ["data/*.db", "data/*.yaml"]
+[tool.setuptools.dynamic]
+version = { attr = "chem_agent.__version__" }
 
-[tool.pytest.ini_options]
-testpaths = ["tests"]
+[tool.setuptools.package-data]
+# data/*.db + *.yaml едут в wheel: ThermoDB ищет базу в DATA_DIR пакета
+# (chem_agent/utils/paths.py), а не в репозитории. Подпадает только прямой
+# уровень data/ — data/backups/*.db в wheel сознательно не попадают.
+chem_agent = ["data/*.db", "data/*.yaml"]

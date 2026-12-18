@@ -8,6 +8,9 @@ __pycache__/
 /offline_cache/
 .pytest_cache/
 
+# Упаковка (pip install . теперь часть CI — приоритет 4)
+*.egg-info/
+
 # Coverage (CI артефакты pytest-cov)
 .coverage
 .coverage.*
