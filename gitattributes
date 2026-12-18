@@ -1,0 +1,50 @@
+# ============================================================
+# .gitattributes — нормализация переводов строк в репозитории
+# ------------------------------------------------------------
+# Все текстовые файлы хранятся в Git с LF, независимо от того,
+# на какой платформе их редактируют. При checkout на Windows
+# Git может отдать CRLF (если core.autocrlf=true), но в самом
+# репо всегда LF — поэтому CI на Linux видит LF.
+#
+# Бинарные файлы помечены явно, чтобы Git не пытался их
+# нормализовать или делать diff как текст.
+# ============================================================
+
+# --- Текстовые файлы: LF в репозитории ---
+*.py     text eol=lf
+*.md     text eol=lf
+*.json   text eol=lf
+*.yaml   text eol=lf
+*.yml    text eol=lf
+*.html   text eol=lf
+*.css    text eol=lf
+*.js     text eol=lf
+*.svg    text eol=lf
+*.txt    text eol=lf
+*.toml   text eol=lf
+*.cfg    text eol=lf
+*.ini    text eol=lf
+*.tsv    text eol=lf
+*.gitignore  text eol=lf
+*.gitattributes text eol=lf
+
+# --- Windows-скрипты: CRLF и в репо, и на checkout ---
+*.ps1    text eol=crlf
+*.bat    text eol=crlf
+*.cmd    text eol=crlf
+
+# --- Бинарные файлы: Git не трогает ---
+*.db     binary
+*.sqlite binary
+*.sqlite3 binary
+*.png    binary
+*.jpg    binary
+*.jpeg   binary
+*.gif    binary
+*.ico    binary
+*.pdf    binary
+*.zip    binary
+*.exe    binary
+*.whl    binary
+*.pdb    binary
+*.dll    binary
