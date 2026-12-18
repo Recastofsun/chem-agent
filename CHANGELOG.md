@@ -1,5 +1,24 @@
 # CHANGELOG
 
+## 18 декабря 2026 — Закрытие приоритета 1 (CI): первый зелёный прогон на GitHub Actions
+
+### Контекст
+8 декабря CI был описан (`.github/workflows/ci.yml`, `requirements-dev.txt`, `pytest.ini`), но реально на GitHub Actions не гонялся. Первые прогоны вскрыли цепочку проблем инфраструктуры, каждая из которых не воспроизводилась локально на Windows. От первого красного прогона (12 с, fail на Install dependencies) до зелёного — 5 коммитов. Финальный прогон: **run 50258491153, commit 7b78ec0 — success, 521 тест проходит** (~3 мин, в лимите `timeout-minutes: 15`).
+
+### Fixed
+- **`requirements.txt` восстановлен** (commit 23c6c48 → 35769ed). Случайно удалён в коммите «ci: misc local fixes before rebase» при разрешении конфликта `git pull --rebase`/`git stash pop` (28 строк, runtime-зависимости: numpy, scipy, Jinja2, pywebview, pythonnet). Восстановлен байт-в-байт из коммита 78747c75 (git blob SHA `ee4a7953215bb14d6a72b9a67d03e5a86bbac543` совпал с GitHub API). Без него CI не мог поставить numpy/scipy.
+- **Actions подняты до Node 24-нативных** (commit 5fe634c). GitHub убрал Node.js 20 с hosted runners 23 сентября 2026; `actions/checkout@v4`, `setup-python@v5`, `upload-artifact@v4` написаны под Node 20 и форсируются на Node 24 (warning «Node.js 20 is deprecated», а в граничных случаях — падение шага). Обновлено: `checkout@v4→v7`, `setup-python@v5→v7`, `upload-artifact@v4→v5`. Input-параметры совместимы, логика шагов не менялась.
+- **`cache: pip` в `setup-python@v7` отключён.** Падал на PEP 508 environment markers в `requirements.txt` (`pythonnet==3.0.5 ; sys_platform == "win32"`): внутренний pip-парсер setup-python не умеет маркеры платформы. Кэш для 10 пакетов не даёт ощутимого ускорения — вырезан целиком, вместе с `cache-dependency-path`. Шаг `Upgrade pip` расширен до `pip install --upgrade pip setuptools wheel`.
+- **CRLF → LF в `tests/test_generated_imports.py`** (1125 строк, −1125 байт при конверсии). Тест `test_line_endings` (в `tests/test_encoding.py`) строго требует LF для `.py` при `os.environ["CI"]` или `os.name != "nt"`; на Windows dev-машине CRLF пропускался — расхождение Windows/Linux не ловилось локально.
+- **Добавлен `.gitattributes`** — корень проблемы, а не только симптом. Без него Git не нормализует line endings, и любой файл, залитый с Windows, может оказаться CRLF в репо. Правила: `.py/.md/.json/.yaml/.yml/.html/.css/.js/.svg/.txt/.toml/.cfg/.ini/.tsv` → `text eol=lf`; `.ps1/.bat/.cmd` → `text eol=crlf` (Windows-скрипты); `.db/.sqlite/.png/.jpg/.ico/.pdf/.zip/.exe/.whl/.dll/.pdb` → `binary`. Выполнен `git add --renormalize .` для приведения всей истории к LF.
+
+### Notes
+- Предупреждение «Node.js 20 is deprecated» для `upload-artifact@v5` — transition-warning, не влияет на результат (run завершался success с этим warning), исчезнет по мере обновления раннеров.
+- `StarletteDeprecationWarning` (`fastapi/testclient` + httpx → httpx2) — warning из зависимости, не блокирует CI; отдельная задача позже.
+- Время CI: 184 с (~3 мин), в лимите 15 мин с запасом; 520+1=521 тест.
+- **Приоритет 1 из карты слабых мест закрыт.** Следующий — приоритет 2: регрессионные тесты на сульфиды/балансировщик (фикс W-37 и группы B/A/C из 7 декабря).
+
+
 ## 8 декабря 2026 — CI: GitHub Actions для прогона тестов (приоритет 1 из карты слабых мест)
 
 ### Контекст
