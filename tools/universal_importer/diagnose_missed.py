@@ -1,6 +1,5 @@
 """Диагностика пропущенных реакций при импорте (W-26)."""
 import json
-import math
 import re
 import sqlite3
 from pathlib import Path
@@ -152,7 +151,7 @@ def main():
     manifest = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
     stats = manifest["stats"]
     
-    print(f"\n📊 Статистика из manifest.json:")
+    print("\n📊 Статистика из manifest.json:")
     print(f"   Всего распарсено: {stats['total_parsed']}")
     print(f"   Добавлено: {stats['added']}")
     print(f"   Пропущено (CRC существует): {stats['skipped_crc_exists']}")
@@ -239,7 +238,7 @@ def main():
     
     # Выводим результаты
     print(f"\n{'=' * 60}")
-    print(f"АНАЛИЗ ПРОПУЩЕННЫХ РЕАКЦИЙ")
+    print("АНАЛИЗ ПРОПУЩЕННЫХ РЕАКЦИЙ")
     print(f"{'=' * 60}")
     
     print(f"\n❌ Не сошелся баланс ({len(balance_failed)} реакций):")
@@ -259,7 +258,7 @@ def main():
     con.close()
     
     print(f"\n{'=' * 60}")
-    print(f"ДИАГНОСТИКА ЗАВЕРШЕНА")
+    print("ДИАГНОСТИКА ЗАВЕРШЕНА")
     print(f"{'=' * 60}")
 
 

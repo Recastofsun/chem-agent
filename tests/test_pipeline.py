@@ -1,7 +1,6 @@
 """W-04: Pipeline - 5 этапов, compact/detailed, ранний выход, тупик, fallback."""
 import json
 
-import pytest
 
 from chem_agent.agent import Agent
 from chem_agent.pipeline import orchestrator

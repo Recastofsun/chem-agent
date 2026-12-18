@@ -40,13 +40,13 @@ def main():
         else:
             other.append(sp)
     
-    print(f"\n Статистика:")
+    print("\n Статистика:")
     print(f"   Кислоты/основания: {len(acids_bases)}")
     print(f"   Комплексы: {len(complexes)}")
     print(f"   Минералы: {len(minerals)}")
     print(f"   Прочие: {len(other)}")
     
-    print(f"\n⚠️  Кислоты/основания (потенциально опасные):")
+    print("\n⚠️  Кислоты/основания (потенциально опасные):")
     for sp in acids_bases:
         print(f"   {sp['formula']}({sp['phase']}): dGf = {sp['dGf']} кДж/моль")
         print(f"      Реакция: {sp['source_reaction']}")
@@ -55,7 +55,7 @@ def main():
     con = sqlite3.connect(str(CRC_PATH))
     cur = con.cursor()
     
-    print(f"\n🔍 Проверка конфликтов с CRC:")
+    print("\n🔍 Проверка конфликтов с CRC:")
     for sp in new_species:
         formula = sp["formula"]
         phase = sp["phase"]

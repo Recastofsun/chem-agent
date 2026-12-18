@@ -1,7 +1,5 @@
 """Расширенные тесты мембранного транспорта (уравнение Нернста-Планка)."""
 from __future__ import annotations
-import math
-import pytest
 from chem_agent.electrochem.membrane import Membrane, ion_flux, update_chambers
 
 

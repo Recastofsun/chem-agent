@@ -37,7 +37,7 @@ def main():
         i += 1
 
     print(f"\nВсего строк в файле: {len(lines)}")
-    print(f"Найдено записей (первые 5):")
+    print("Найдено записей (первые 5):")
     for b in blocks:
         print(f"  {b}: {counts[b]} (показаны первые 5)")
 

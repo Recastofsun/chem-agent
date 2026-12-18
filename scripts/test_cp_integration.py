@@ -3,7 +3,6 @@ import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-import numpy as np
 from chem_agent.energy.database import get_db
 from chem_agent.thermo.gibbs import dGf_T, T0
 
@@ -50,7 +49,7 @@ def main():
             g_cp_sum -= g_cp
 
     print()
-    print(f"ΔG(1200 K) для CaCO3 → CaO + CO2:")
+    print("ΔG(1200 K) для CaCO3 → CaO + CO2:")
     print(f"  Ulich: {g_ulich_sum:+.2f} кДж/моль")
     print(f"  Cp:    {g_cp_sum:+.2f} кДж/моль")
     print(f"  Разница: {g_cp_sum - g_ulich_sum:+.2f} кДж/моль")

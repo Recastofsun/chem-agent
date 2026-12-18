@@ -5,7 +5,6 @@ import sqlite3
 from dataclasses import dataclass, field, replace
 from functools import lru_cache
 from pathlib import Path
-from typing import Optional, Dict
 from ..parser.formula import Composition, parse_formula
 from ..utils.paths import DATA_DIR
 

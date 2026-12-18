@@ -5,7 +5,6 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from chem_agent.energy.database import get_db
 from chem_agent.parser.formula import parse_formula
-from chem_agent.search.rules import RuleContext, evaluate
 from chem_agent.parser import classifier
 
 def main():
@@ -39,9 +38,6 @@ def main():
     print("3. ПРИМЕНЕНИЕ ПРАВИЛ")
     print("="*50)
     # Симулируем правила для h067 (CaC2)
-    ctx1 = RuleContext(T=298.15, aqueous=True, volume_L=1.0, reagents=[
-        # Симулируем реагенты
-    ])
     
     # Мы не можем легко вызвать evaluate без полного набора реагентов, 
     # поэтому просто посмотрим, какие правила вообще срабатывают на C2H2.

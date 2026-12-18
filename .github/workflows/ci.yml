@@ -52,6 +52,11 @@ jobs:
           python -c "import sys; print('Python', sys.version)"
           pip list
 
+      - name: Lint (ruff)
+        # ruff.toml: набор E4/E7/E9/F (реальные ошибки), E741 (I = ионная сила)
+        # игнорируется осознанно. Первый прогон линта — 18.12.2026, см. CHANGELOG.
+        run: ruff check .
+
       - name: Run tests
         # pytest.ini в корне задаёт testpaths, --strict-markers, timeout=300.
         # -p no:cacheprovider — не плодить .pytest_cache между запусками на runner.

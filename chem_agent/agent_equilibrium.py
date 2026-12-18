@@ -18,7 +18,7 @@ from .agent_common import LN10, _Solver
 from .parser.formula import parse_formula
 from .search.hypotheses import nominal_species_for_reagent
 from .search.rules import Reagent, RuleContext
-from .thermo.equilibrium import AQ, COND, GAS, SOLVENT
+from .thermo.equilibrium import AQ, GAS, SOLVENT
 from .thermo.gibbs import R
 
 

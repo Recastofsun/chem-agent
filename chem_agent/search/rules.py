@@ -15,7 +15,7 @@ from functools import lru_cache
 
 import yaml
 
-from ..parser.elements import ALKALI, ALKALINE_EARTH, NONMETALS, is_metal
+from ..parser.elements import ALKALI, NONMETALS, is_metal
 from ..parser.formula import Composition, parse_formula
 from ..parser.oxidation import oxidation_states
 from ..parser import classifier

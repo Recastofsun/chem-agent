@@ -150,22 +150,41 @@ def is_sulfate(c: Composition) -> bool:
 
 def classify(c: Composition, class_name: str) -> bool:
     match class_name:
-        case "peroxide": return is_peroxide(c)
-        case "strong_oxidizer": return is_strong_oxidizer(c)
-        case "carbide": return is_carbide(c)
-        case "alkaline_earth_carbide": return is_alkaline_earth_carbide(c)
-        case "alkane": return is_alkane(c)
-        case "alkene": return is_alkene(c)
-        case "alkyne": return is_alkyne(c)
-        case "pyrite": return is_pyrite(c)
-        case "thiocyanate": return is_thiocyanate(c)
-        case "reducing_anion": return is_reducing_anion(c)
-        case "sulfate": return is_sulfate(c)
-        case "perchlorate": return is_perchlorate(c)
-        case "cyanide_complex": return is_cyanide_complex(c)
-        case "carbon_fragment": return is_carbon_fragment(c)
-        case "aluminosilicate": return is_aluminosilicate(c)
-        case "cyanide": return is_cyanide(c)
-        case "free_cyanide": return is_cyanide(c) and not is_cyanide_complex(c)  # KCN, HCN, CN-
-        case "inert": return is_inert(c)
-        case _: return False
+        case "peroxide":
+            return is_peroxide(c)
+        case "strong_oxidizer":
+            return is_strong_oxidizer(c)
+        case "carbide":
+            return is_carbide(c)
+        case "alkaline_earth_carbide":
+            return is_alkaline_earth_carbide(c)
+        case "alkane":
+            return is_alkane(c)
+        case "alkene":
+            return is_alkene(c)
+        case "alkyne":
+            return is_alkyne(c)
+        case "pyrite":
+            return is_pyrite(c)
+        case "thiocyanate":
+            return is_thiocyanate(c)
+        case "reducing_anion":
+            return is_reducing_anion(c)
+        case "sulfate":
+            return is_sulfate(c)
+        case "perchlorate":
+            return is_perchlorate(c)
+        case "cyanide_complex":
+            return is_cyanide_complex(c)
+        case "carbon_fragment":
+            return is_carbon_fragment(c)
+        case "aluminosilicate":
+            return is_aluminosilicate(c)
+        case "cyanide":
+            return is_cyanide(c)
+        case "free_cyanide":  # KCN, HCN, CN-
+            return is_cyanide(c) and not is_cyanide_complex(c)
+        case "inert":
+            return is_inert(c)
+        case _:
+            return False

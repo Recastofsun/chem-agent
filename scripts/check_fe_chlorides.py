@@ -70,11 +70,11 @@ def check_and_fix():
         
         if abs(diff3) > 5.0:
             print(f"  ⚠️  FeCl3(aq) отличается на {diff3:+.2f} кДж/моль")
-            print(f"  Это может приводить к неверным предсказаниям.")
-            print(f"\n  Для исправления выполните:")
-            print(f"  python scripts/patch_db_fix_fe_chlorides.py")
+            print("  Это может приводить к неверным предсказаниям.")
+            print("\n  Для исправления выполните:")
+            print("  python scripts/patch_db_fix_fe_chlorides.py")
         else:
-            print(f"  ✓ FeCl3(aq) в пределах допустимого отклонения")
+            print("  ✓ FeCl3(aq) в пределах допустимого отклонения")
     
     con.close()
 

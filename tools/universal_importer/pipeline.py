@@ -11,7 +11,7 @@ from typing import Optional
 from .formats.base import BaseFormat, BlockType, ParsedDatabase, Reaction
 from .core.normalizer import clean_formula_complex, clean_formula_mineral, check_balance, parse_reaction_side
 from .core.calculator import (
-    RT_LN10, get_g_crc, dg_from_reaction, calculate_mineral_dg, get_g_from_cache_or_crc
+    dg_from_reaction, calculate_mineral_dg, get_g_from_cache_or_crc
 )
 from .core.log_manager import LogManager
 from chem_agent.parser.formula import parse_formula
@@ -128,7 +128,7 @@ class Stage1Pipeline:
         # Шаг 4: Генерация manifest
         self._generate_manifest(format_parser, stats)
         
-        self.logger.info(f"\n📊 Итог Stage 1:")
+        self.logger.info("\n📊 Итог Stage 1:")
         self.logger.info(f"   {stats.summary()}")
         self.logger.info(f"   Staging DB: {self.staging_db_path.name}")
         self.logger.info(f"   Manifest: {self.manifest_path.name}")
@@ -139,13 +139,13 @@ class Stage1Pipeline:
         """Создает staging.db как копию crc.db."""
         if self.staging_db_path.exists() and self.overwrite_staging:
             self.staging_db_path.unlink()
-            self.logger.info(f"🗑️  Удален старый staging.db")
+            self.logger.info("🗑️  Удален старый staging.db")
         
         if not self.crc_db_path.exists():
             raise FileNotFoundError(f"CRC DB не найден: {self.crc_db_path}")
         
         shutil.copy(str(self.crc_db_path), str(self.staging_db_path))
-        self.logger.info(f"📂 Staging DB создан как копия crc.db")
+        self.logger.info("📂 Staging DB создан как копия crc.db")
     
     def _import_with_crc_lookup(self, parsed: ParsedDatabase) -> ImportStats:
         """Импортирует вещества с проверкой CRC (CRC Priority)."""

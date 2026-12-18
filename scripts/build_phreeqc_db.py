@@ -27,7 +27,8 @@ def parse_reaction_side(side_str):
     res = []
     for p in parts:
         p = p.strip()
-        if not p: continue
+        if not p:
+            continue
         m = re.match(r'^(\d+)([A-Za-z].*)$', p)
         if m:
             res.append((m.group(2), int(m.group(1))))
@@ -44,7 +45,7 @@ def main():
     if DB_PATH.exists():
         DB_PATH.unlink()
     shutil.copy(str(CRC_PATH), str(DB_PATH))
-    print(f"База phreeqc.db создана как копия crc.db.")
+    print("База phreeqc.db создана как копия crc.db.")
 
     con = sqlite3.connect(str(DB_PATH))
     cur = con.cursor()
@@ -175,20 +176,28 @@ def main():
                     valid = True
                     for f, c in left:
                         g = g_map.get(f) or get_g_crc(cur, f)
-                        if g is None: valid = False; break
+                        if g is None:
+                            valid = False
+                            break
                         dg_left += g * c
                     for f, c in right:
                         g = g_map.get(f) or get_g_crc(cur, f)
-                        if g is None: valid = False; break
+                        if g is None:
+                            valid = False
+                            break
                         dg_right += g * c
                         
                     if valid:
                         dg_mineral = dg_right - dg_left - RT_LN10 * log_k
                         
-                        if phase_name == "Calcite": target_formula = "CaCO3"
-                        elif phase_name == "Barite": target_formula = "BaSO4"
-                        elif phase_name == "Gypsum": target_formula = "CaSO4·2H2O"
-                        else: target_formula = phase_name
+                        if phase_name == "Calcite":
+                            target_formula = "CaCO3"
+                        elif phase_name == "Barite":
+                            target_formula = "BaSO4"
+                        elif phase_name == "Gypsum":
+                            target_formula = "CaSO4·2H2O"
+                        else:
+                            target_formula = phase_name
                             
                         try:
                             comp = parse_formula(target_formula)

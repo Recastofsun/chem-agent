@@ -2,7 +2,6 @@
 import math
 
 import numpy as np
-import pytest
 
 from chem_agent.thermo.activity import dh_constants, make_gamma_fn, water_dielectric
 from chem_agent.thermo.equilibrium import AQ, COND, GAS, SOLVENT, EqProblem, solve

@@ -1,9 +1,7 @@
 """Тесты W-35: Bayesian UQ — credible intervals и posterior probability."""
 from __future__ import annotations
 
-import math
 import numpy as np
-import pytest
 
 
 class TestAnalyticalCredibleInterval:

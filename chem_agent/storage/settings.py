@@ -1,6 +1,5 @@
 import json
 import logging
-from pathlib import Path
 from .history import get_appdata_dir
 
 log = logging.getLogger("chem-agent.settings")

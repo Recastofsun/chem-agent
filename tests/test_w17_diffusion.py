@@ -1,7 +1,6 @@
 """Тесты W-17: диффузионный контроль в кинетике."""
 from __future__ import annotations
 
-import math
 
 import pytest
 
@@ -98,7 +97,7 @@ class TestBarrierResolveDiffusion:
     
     def test_acid_base_diffusion_limit(self):
         """Кислотно-основные реакции: диффузионный контроль."""
-        from chem_agent.kinetics.barrier import resolve, TYPICAL_ION_DIFFUSION_K
+        from chem_agent.kinetics.barrier import resolve
         
         result = resolve(None, 298.15, "acid_base")
         assert result.rate_constant is not None
@@ -107,7 +106,7 @@ class TestBarrierResolveDiffusion:
     
     def test_precipitation_diffusion_limit(self):
         """Осаждение: диффузионный контроль."""
-        from chem_agent.kinetics.barrier import resolve, TYPICAL_ION_DIFFUSION_K
+        from chem_agent.kinetics.barrier import resolve
         
         result = resolve(None, 298.15, "precipitation")
         assert result.rate_constant is not None

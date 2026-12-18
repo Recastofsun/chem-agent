@@ -1,7 +1,6 @@
 """Расчет термодинамических величин и lookup в CRC."""
 import math
 import sqlite3
-from pathlib import Path
 from typing import Optional
 
 # Константы

@@ -1,6 +1,5 @@
 """Парсер формата PHREEQC (.dat)."""
 import re
-from pathlib import Path
 from .base import (
     BaseFormat, BlockType, MasterSpecies, ParsedDatabase, Reaction
 )
@@ -183,7 +182,6 @@ class PhreeqcFormat(BaseFormat):
     
     def _parse_property_line(self, line: str) -> dict[str, float]:
         """Парсит строку свойств вида '-log_k -8.45; -delta_h -3.15 kcal'."""
-        import re
         props = {}
         pattern = r'-([a-zA-Z0-9_]+)\s+([-+]?\d*\.?\d+(?:[eE][-+]?\d+)?)'
         for key, val in re.findall(pattern, line):

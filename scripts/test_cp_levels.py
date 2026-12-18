@@ -4,7 +4,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from chem_agent.energy.database import get_db, Species
-from chem_agent.thermo.gibbs import dGf_T, T0, _cp_correction
+from chem_agent.thermo.gibbs import dGf_T, T0
 
 
 def main():

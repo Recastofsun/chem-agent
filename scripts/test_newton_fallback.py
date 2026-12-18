@@ -42,7 +42,7 @@ def run_case(name, reagents_list, model):
     print(f"  Converged: {res.converged}")
     print(f"  Time: {dt:.3f} s")
     print(f"  Ionic strength: {res.ionic_strength:.4f} M")
-    print(f"  Messages:")
+    print("  Messages:")
     for m in res.messages:
         print(f"    {m}")
 

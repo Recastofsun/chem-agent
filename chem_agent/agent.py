@@ -10,7 +10,6 @@ from __future__ import annotations
 import copy
 import platform
 import time
-from typing import Any
 
 import numpy as np  # noqa: F401  (используется в _run через _Solver/массивы)
 

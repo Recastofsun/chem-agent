@@ -5,7 +5,6 @@
 from __future__ import annotations
 
 import math
-from ..energy.database import get_db
 
 F = 96485.332
 R_GAS = 8.31446

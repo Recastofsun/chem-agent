@@ -11,9 +11,8 @@ J_i = (D_i/δ) * (C_i^anode - C_i^cathode) - (z_i * F * D_i / (R * T * δ)) * C_
 - "porous" (non_selective): пропускает все ионы
 """
 from __future__ import annotations
-import math
 from dataclasses import dataclass
-from typing import Dict, List, Tuple
+from typing import Dict, Tuple
 
 F = 96485.332
 R_GAS = 8.31446
