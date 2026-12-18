@@ -1,5 +1,131 @@
 # CHANGELOG
 
+## 18 декабря 2026 — Приоритет 4 (упаковка + coverage): pip install . и метрика покрытия в CI
+
+### Контекст
+Два отложенных пункта из границ приоритета 1 (см. DEVLOG 8 декабря): «установка пакета через pyproject.toml» и «coverage-gating — сначала собрать метрику». Аудит вскрыл: `pyproject.toml` существовал с initial commit, но CI его ни разу не проверял (тесты шли через `sys.path.insert`-хак в `conftest.py`), coverage не собирался вообще (`--cov` нигде, хотя шаг Upload coverage artifact в ci.yml и `pytest-cov` в dev-зависимостях были заготовлены заранее), а сам pyproject врал: версия `1.0.0` против `__version__ = "2.5.0"` и fastapi/uvicorn/pydantic как core-зависимости, которые ядро не импортирует (их трогает только dev-only `chem_agent/api/`).
+
+### Changed
+- `pyproject.toml`:
+  - версия теперь `dynamic = ["version"]` из `chem_agent.__version__` — расхождение версий устранено навсегда;
+  - core-зависимости сокращены до реально импортируемых ядром: `numpy`, `scipy`, `Jinja2`, `PyYAML` (проверено grep по import);
+  - fastapi/uvicorn/pydantic → extra `[api]` (REST-режим — опция, ядро работает без них);
+  - убран мёртвый `[tool.pytest.ini_options]` (pytest.ini в корне имеет приоритет, дубль вводил в заблуждение);
+  - setuptools>=77 (требование `license-files`);
+- `.github/workflows/ci.yml` — два новых шага:
+  - **Install package (pip install .)** — упаковка проверяется каждым прогоном;
+  - **Smoke test installed package** — запуск ИЗ `/tmp` (вне checkout): `chem-agent version`, проверка `site-packages` в пути импорта, `predict NaOH+HCl`. Вне дерева репо исключён ложный зелёный, когда `chem_agent` грузится из checkout мимо установленного пакета;
+- `.github/workflows/ci.yml` — шаг Run tests теперь с `--cov=chem_agent --cov-report=xml --cov-report=term-missing:skip-covered --cov-report=html`. Гейтинга НЕТ: baseline-метрика без порога, порог вводить после накопления истории (правило «линт не блокирует CI, а растёт»);
+- `.gitignore`: `*.egg-info/` (после `pip install .` в репо остаётся `chem_agent.egg-info/` — без записи `git add -A` утащил бы его в коммит).
+
+### Baseline покрытия (18.12.2026, 536 тестов)
+- **TOTAL: 84%** (6786 statements, 1116 промахов). Артефакт CI (`coverage.xml` + `htmlcov/`) теперь реально генерируется.
+- Худшие файлы: `data/build.py` 209 пропущенных строк (сервисный генератор БД), `cli.py` 177 (меряется CI smoke-тестом, но не unit-тестами), `thermo/equilibrium.py` 78 (численные fallback-ветки), `api/bridge.py` 63, `logging_setup.py` 59, `uncertainty/bootstrap.py` 0% (модуль-заглушка).
+- Решение по порогу: НЕ вводить `--cov-fail-under` сейчас. 84% — фиксация отправной точки; гейтинг — следующая итерация, когда видно динамику.
+
+### Verified
+- E2E в чистом venv (Python 3.11.18, как runner): `pip install .` → пакет грузится из site-packages, БД (1451 веществ) внутри пакета, `chem-agent version/databases/predict` работают вне дерева репо.
+- Полный прогон: 536 passed с coverage за 224 с (лимит `timeout-minutes: 15` — запас 4×).
+- `ruff check .` — чисто; все файлы LF.
+
+## 18 декабря 2026 — Приоритет 3 («код-stylistic»): ruff-линтинг подключён к CI, кодовая база очищена
+
+### Контекст
+Из карты слабых мест: линтинг откладывался при внедрении CI (первый прогон был бы красным из-за style-нарушений в существующем коде). Задача: подключить `ruff` к CI, не заблокировав его, и очистить накопленное.
+
+### Added
+- `ruff.toml` — конфиг: набор `E4/E7/E9/F` (pycodestyle-ошибки + pyflakes: реальные баги, не стиль); `ignore E741` (`I` = ионная сила — физическая конвенция, переименование отдельный рефакторинг); `per-file-ignores` для `scripts/*` и `tools/*` (E402: sys.path-bootstrap перед импортами — паттерн как в conftest.py); `target-version = py311`.
+- Шаг **Lint (ruff)** в `ci.yml` — после установки зависимостей, перед тестами: `ruff check .`. Отдельная строка в логе CI, падает быстро (секунды, до 3-минутного pytest).
+
+### Fixed
+- **243 нарушения линта очищены** (270 на наборе E4/E7/E9/F минус 27 конфиг-исключений E402/E741): 195 автофиксом (`--fix`), 48 вручную:
+  - **F541 (149)** — f-строки без подстановок: снят лишний f-префикс (118 из них в автогенерируемом `test_generated_imports.py`).
+  - **F401 (46)** — неиспользуемые импорты удалены (в т.ч. ядро: `search/hypotheses.py`, `energy/database.py`, `electrochem/membrane.py`).
+  - **E701/E702 (31)** — однострочные `if x: y` разнесены на строки (`parser/classifier.py` 19, `scripts/build_phreeqc_db.py` 8, `scripts/patch_db_add_fecl2.py` 3, `inspect_db.py`).
+  - **F841 (12)** — мёртвые переменные удалены (`cell.py c_cat_new`, `equilibrium.py atoms/m`, `agent_products.py ci/ai`, скрипты, `test_storage.py`).
+  - **F811 (5)** — дубликаты: локальный импорт `RuleContext` в `hypotheses.py` (модульный уже есть) удалён; локальный `import re` в `formats/phreeqc.py` удалён.
+  - **E731 (1)** — lambda-присваивание в `test_rules_w03.py` переведено в def.
+- **Баг генератора тестов (stage2_test_generator.py)**: `_sanitize_formula` стирал заряд — `FeSO4+` и `FeSO4`, `CuCl2-` и `CuCl2` получали одинаковое имя теста, и второй `def` молча затирал первый. Фикс: суффикс заряда (`_cation`/`_anion` + число, regex `([+-])(\d*)$`, ловит и `SO4-2`). Три пары дублей в `test_generated_imports.py` переименованы вручную по той же конвенции: `test_feso4_cation_aq_exists`, `test_fehpo4_cation_aq_exists`, `test_cucl2_anion_aq_exists`.
+
+### Notes
+- **3 теста, которые никогда не выполнялись, теперь работают** (полный набор вырос с 533 до 536 passed): до фикса первые определения в парах дублей молча затирались вторыми.
+- `ruff check .` локально: **All checks passed**; полный прогон после очистки: **536 passed in 160 s** (автофикс удалил 46 импортов — suite обязателен после линт-прохода).
+- `ranker.py` (зона фикса W-37) линтом не тронут — код-фиксы предыдущих приоритетов вне правок.
+- Стилевые семейства (I=isort, SIM, UP, RUF, B) в конфиг НЕ включены осознанно: следующий шаг эволюции — подключать поэтапно, каждое с отдельной чисткой, чтобы линт не блокировал CI.
+- 53 файла в поставке (52 правки + ruff.toml): +237/−240 строк — изменения хирургические.
+
+
+## 18 декабря 2026 — Инцидент: merge main→dev вернул CRLF-файлы (make_icon.py, run_app.py)
+
+### Контекст
+После пуша приоритета 2 CI упал на `test_line_endings`: merge `main` → `dev` (через GitHub web UI, коммит cfd7ffd) вернул в dev два файла, которых на dev не было: `make_icon.py` (генерация chem-agent.ico для .exe) и `run_app.py` (PyWebView-лаунчер). На main они хранятся с CRLF (62 и 74 строки с CR). Файлы ранее «пропали» из dev через старый merge (явных коммитов удаления нет — delete/modify разрешился не в их пользу); теперь merge вернул их в CRLF-виде. `.gitattributes`-ренормализация 7b78ec0 не могла это предотвратить: она шла по dev-дереву, где этих файлов уже не было; main — отдельная история с CRLF.
+
+### Fixed
+- `make_icon.py`, `run_app.py` — конвертированы CRLF → LF (байт-в-байт, только удалены CR: −62 и −74 байта).
+
+### Notes
+- Файлы оставлены в dev (они функциональны и нужны: иконка .exe-сборки, десктоп-лаунчер) — их исчезновение из dev ранее было случайностью мержа, не намеренным удалением.
+- Локальная проверка: `tests/test_encoding.py` — 7 passed; полный набор без pool_1000 — 524 passed; pool_1000 + регрессионные — 21 passed. CI после пуша должен быть зелёным.
+- Правило на будущее: мержить dev → main, а не main → dev (источник истины — dev, где CI и ренормализация); после любого мержа из main — локально `pytest tests/test_encoding.py -q` (0.1 c) перед пушем.
+
+
+## 18 декабря 2026 — Приоритет 2 (регрессионные тесты): защита фиксов сульфидов/балансировщика
+
+### Контекст
+Фикс W-37 (HS⁻-исключение при сильном анионе) однажды откатывался и всплыл только через неделю падением pool_1000. Фиксы от 7 декабря (группы B/A/C) не имели собственной защиты: их откат ловился только полным пулом (1000 реакций, ~160 с). Задача приоритета 2 из карты слабых мест: точечные регрессионные тесты, красные сразу при откате конкретного фикса.
+
+### Added
+- `tests/test_regression_pool_fixes.py` — 12 тестов; условия реакций (reagents/conditions) читаются дословно из `data/pool_1000.json`, а не хардкодятся в тесте:
+  - **Группа B** (P221/P222/P229/P230, Mn-сульфиды): `main == MnS`, соль-продукт (Na2SO4/K2SO4/NaCl/KCl) присутствует, побочных NaHS/KHS/Fe(HS)₂ нет.
+  - **W-37** (G114/G120/G126, сульфидные минералы + H₂SO₄): `main == H2S`, сульфат (FeSO₄/MnSO₄/K₂SO₄) присутствует, HS-солей нет.
+  - **Группа A** (R135/R136/R140, Sn + CuSO₄/CuCl₂): `main == Cu`, Cu₂S в продуктах нет.
+  - **Группа C — G117** (ZnS + H₂SO₄): `main == Zn+2` — пин осознанного решения «ZnS стабилен, растворение слабое» (disputed).
+  - **Группа C — r11** (FeCl₃ + SnCl₂): `main == SnCl4` — пин выбора главного продукта при стехиометрически равноправных продуктах (disputed).
+
+### Notes
+- **Мета-проверка защиты**: симуляция отката блока `_STRONG_ANIONS` в ranker.py (условие временно `if False:`) — ровно 7 сульфидных тестов краснеют, 5 остальных (защищают другие решения, не ранкер) зелёные. Фикс восстановлен, diff пустой, повторный прогон 12 passed.
+- Прогон: 12 passed in 3.7 с; контрольный набор (новые + `test_pool_1000.py` + `test_regression.py`): **29 passed in 128 с** — pool_1000 по-прежнему зелёный (`failed == disputed`).
+- Файл лежит рядом с `test_regression.py` (эталонный набор) и наследует стиль: фастура `agent` из conftest, OPTS без uncertainty/kinetics, `_run_pool_rx`-хелпер.
+- Уравнения-строки намеренно НЕ пинятся: балансовые коэффициенты могут легально меняться при мелких правках; защита от отката — это main-продукт + побочные соли + соль-продукт.
+- **Приоритет 2 закрыт.**
+
+
+## 18 декабря 2026 — Закрытие приоритета 1 (CI): первый зелёный прогон на GitHub Actions
+
+### Контекст
+8 декабря CI был описан (`.github/workflows/ci.yml`, `requirements-dev.txt`, `pytest.ini`), но реально на GitHub Actions не гонялся. Первые прогоны вскрыли цепочку проблем инфраструктуры, каждая из которых не воспроизводилась локально на Windows. От первого красного прогона (12 с, fail на Install dependencies) до зелёного — 5 коммитов. Финальный прогон: **run 50258491153, commit 7b78ec0 — success, 521 тест проходит** (~3 мин, в лимите `timeout-minutes: 15`).
+
+### Fixed
+- **`requirements.txt` восстановлен** (commit 23c6c48 → 35769ed). Случайно удалён в коммите «ci: misc local fixes before rebase» при разрешении конфликта `git pull --rebase`/`git stash pop` (28 строк, runtime-зависимости: numpy, scipy, Jinja2, pywebview, pythonnet). Восстановлен байт-в-байт из коммита 78747c75 (git blob SHA `ee4a7953215bb14d6a72b9a67d03e5a86bbac543` совпал с GitHub API). Без него CI не мог поставить numpy/scipy.
+- **Actions подняты до Node 24-нативных** (commit 5fe634c). GitHub убрал Node.js 20 с hosted runners 23 сентября 2026; `actions/checkout@v4`, `setup-python@v5`, `upload-artifact@v4` написаны под Node 20 и форсируются на Node 24 (warning «Node.js 20 is deprecated», а в граничных случаях — падение шага). Обновлено: `checkout@v4→v7`, `setup-python@v5→v7`, `upload-artifact@v4→v5`. Input-параметры совместимы, логика шагов не менялась.
+- **`cache: pip` в `setup-python@v7` отключён.** Падал на PEP 508 environment markers в `requirements.txt` (`pythonnet==3.0.5 ; sys_platform == "win32"`): внутренний pip-парсер setup-python не умеет маркеры платформы. Кэш для 10 пакетов не даёт ощутимого ускорения — вырезан целиком, вместе с `cache-dependency-path`. Шаг `Upgrade pip` расширен до `pip install --upgrade pip setuptools wheel`.
+- **CRLF → LF в `tests/test_generated_imports.py`** (1125 строк, −1125 байт при конверсии). Тест `test_line_endings` (в `tests/test_encoding.py`) строго требует LF для `.py` при `os.environ["CI"]` или `os.name != "nt"`; на Windows dev-машине CRLF пропускался — расхождение Windows/Linux не ловилось локально.
+- **Добавлен `.gitattributes`** — корень проблемы, а не только симптом. Без него Git не нормализует line endings, и любой файл, залитый с Windows, может оказаться CRLF в репо. Правила: `.py/.md/.json/.yaml/.yml/.html/.css/.js/.svg/.txt/.toml/.cfg/.ini/.tsv` → `text eol=lf`; `.ps1/.bat/.cmd` → `text eol=crlf` (Windows-скрипты); `.db/.sqlite/.png/.jpg/.ico/.pdf/.zip/.exe/.whl/.dll/.pdb` → `binary`. Выполнен `git add --renormalize .` для приведения всей истории к LF.
+
+### Notes
+- Предупреждение «Node.js 20 is deprecated» для `upload-artifact@v5` — transition-warning, не влияет на результат (run завершался success с этим warning), исчезнет по мере обновления раннеров.
+- `StarletteDeprecationWarning` (`fastapi/testclient` + httpx → httpx2) — warning из зависимости, не блокирует CI; отдельная задача позже.
+- Время CI: 184 с (~3 мин), в лимите 15 мин с запасом; 520+1=521 тест.
+- **Приоритет 1 из карты слабых мест закрыт.** Следующий — приоритет 2: регрессионные тесты на сульфиды/балансировщик (фикс W-37 и группы B/A/C из 7 декабря).
+
+
+## 8 декабря 2026 — CI: GitHub Actions для прогона тестов (приоритет 1 из карты слабых мест)
+
+### Контекст
+Из карты слабых мест TZ v2.4: 43 тест-файла прогонялись вручную, фикс W-37 (сульфиды) однажды откатывался и всплыл только при падении pool_1000. Нужен автоматический прогон на каждый push/PR.
+
+### Added
+- `.github/workflows/ci.yml` — workflow на `ubuntu-latest` / Python 3.11, триггеры: push в `main`/`dev` и PR в `main`. Шаги: checkout → setup-python с кэшем pip → install `requirements.txt` + `requirements-dev.txt` → `pytest`. `concurrency.cancel-in-progress: true` отменяет устаревшие прогоны того же PR.
+- `requirements-dev.txt` — dev-зависимости, отсутствовавшие в репо (хотя `requirements.txt` уже ссылался на них в комментарии): `pytest>=8`, `pytest-timeout>=2.3`, `pytest-cov>=5.0`, `fastapi>=0.110`, `httpx>=0.27` (для `test_api.py`, который скипался через `importorskip`), `ruff>=0.5` (задел на приоритет «код-stylistic»).
+- `pytest.ini` — pytest-конфиг в корне (раньше отсутствовал): `testpaths = tests`, `--strict-markers`, `--tb=short`, `timeout = 300` (защита от зависаний `test_offline.py`, который блокирует сокеты), маркер `slow`, `filterwarnings` для шума numpy/scipy.
+- `.gitignore`: добавлены `.coverage`, `coverage.xml`, `htmlcov/` (артефакты `pytest-cov`).
+
+### Notes
+- Локальный прогон полного набора с новым конфигом: **520 passed in 160 s** — CI уложится в `timeout-minutes: 15` с запасом.
+- Ядро НЕ импортирует `pywebview`/`bottle`/`pythonnet` — они нужны только десктоп-UI и помечены `sys_platform == 'win32'` в `requirements.txt`, на Linux CI пропускаются. Windows runner в матрице не нужен: `test_windows_paths` проверяет long-path API, а не сам GUI.
+- Версии в `requirements-dev.txt` — нижние границы (`>=`), а не pin: CI должен ловить регрессии при обновлении мажоров. `requirements.txt` остаётся pinned (для офлайн-сборки .exe).
+- Намеренно НЕ включено в этот приоритет: linting-шаг (первый прогон будет красным из-за style-нарушений в существующем коде — отдельная задача), coverage-gating (сначала собрать метрику), установка пакета через `pyproject.toml` (его нет, импорт через `sys.path.insert` в `conftest.py`).
+
 ## 7 декабря 2026 — Починка 12 лишних падений pool_1000 (test_pool_1000_accuracy_and_disputed)
 
 ### Контекст

@@ -143,7 +143,7 @@ def analyze_disputed():
             })
     
     # Вывод отчетов
-    print(f"\n📊 ИТОГОВАЯ КЛАССИФИКАЦИЯ:")
+    print("\n📊 ИТОГОВАЯ КЛАССИФИКАЦИЯ:")
     print(f"   • Нехватка данных в БД: {len(categories['missing_data'])}")
     print(f"   • Модель предсказывает 'нет реакции': {len(categories['model_predicts_no_reaction'])}")
     print(f"   • Модель предсказывает другой продукт: {len(categories['model_predicts_different'])}")

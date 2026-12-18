@@ -1,0 +1,96 @@
+name: CI
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+    branches: [main]
+
+# Отмена устаревших прогонов того же PR/ветки — экономит runner-минуты.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Tests (Python 3.11 / ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    env:
+      # Тот же офлайн-режим, что и в tests/conftest.py: никаких сетевых вызовов,
+      # детерминированные случайности. Дублируется здесь, чтобы guard сработал
+      # ещё до импорта conftest (на случай subprocess-тестов в test_offline.py).
+      CHEM_AGENT_OFFLINE: "1"
+      CHEM_AGENT_DETERMINISTIC: "1"
+      PIP_NO_CACHE_DIR: "1"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Python 3.11
+        # Кэш pip ОТКЛЮЧЁН: actions/setup-python@v7 с cache: pip падает на
+        # requirements.txt, содержащих PEP 508 environment markers
+        # (у нас pythonnet==3.0.5 ; sys_platform == "win32"). Кэш для 10 пакетов
+        # не даёт существенного ускорения, поэтому проще жить без него, чем
+        # ловить edge-cases в парсере setup-python.
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+
+      - name: Upgrade pip & build tooling
+        run: python -m pip install --upgrade pip setuptools wheel
+
+      - name: Install dependencies
+        # requirements.txt несёт маркеры sys_platform == 'win32' для pywebview/pythonnet —
+        # на Linux они просто пропускаются, ядро их не импортирует.
+        run: pip install -r requirements.txt -r requirements-dev.txt
+
+      - name: Show environment
+        run: |
+          python -c "import sys; print('Python', sys.version)"
+          pip list
+
+      - name: Lint (ruff)
+        # ruff.toml: набор E4/E7/E9/F (реальные ошибки), E741 (I = ионная сила)
+        # игнорируется осознанно. Первый прогон линта — 18.12.2026, см. CHANGELOG.
+        run: ruff check .
+
+      - name: Install package (pip install .)
+        # Приоритет 4: до сих пор тесты шли через sys.path-хак в conftest.py,
+        # а упаковка (pyproject.toml) не проверялась вовсе. Ставим пакет так,
+        # как это сделал бы пользователь. Core-deps (numpy/scipy/jinja2/yaml)
+        # уже установлены предыдущим шагом, PyPI-трафика почти нет.
+        run: pip install .
+
+      - name: Smoke test installed package
+        # Гоняем ИЗ /tmp: если бы установка сломалась, chem_agent мог бы
+        # грузиться из checkout (sys.path), и дефект упаковки остался бы
+        # незамеченным. Вне checkout это исключено.
+        working-directory: /tmp
+        env:
+          CHEM_AGENT_OFFLINE: "1"
+        run: |
+          chem-agent version
+          python -c "import chem_agent; assert 'site-packages' in chem_agent.__file__, chem_agent.__file__"
+          chem-agent predict --reagents "NaOH:1,HCl:1" | head -3
+
+      - name: Run tests
+        # pytest.ini в корне задаёт testpaths, --strict-markers, timeout=300.
+        # -p no:cacheprovider — не плодить .pytest_cache между запусками на runner.
+        # --cov (приоритет 4): baseline-метрика без гейтинга — пороги введём,
+        # когда накопится история. Артефакт забирает шаг Upload coverage.
+        run: python -m pytest -p no:cacheprovider --cov=chem_agent --cov-report=xml --cov-report=term-missing:skip-covered --cov-report=html
+
+      - name: Upload coverage artifact (если собран)
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: coverage-${{ github.run_id }}
+          path: |
+            .coverage
+            coverage.xml
+            htmlcov/
+          if-no-files-found: ignore
+          retention-days: 14

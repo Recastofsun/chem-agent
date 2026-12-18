@@ -25,7 +25,6 @@ class _ProductsMixin:
                 g, s, _ = _species_G(solver, p.parts)
                 src = sorted({sysm.species[i].source for i, _ in p.parts})
                 act = None
-                ci, ai = p.parts[0][0], p.parts[1][0]
                 si = None
             else:
                 i = p.species_idx[0]

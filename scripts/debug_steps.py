@@ -4,7 +4,6 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from chem_agent.agent import Agent
-import json
 
 agent = Agent(offline=True)
 
@@ -27,7 +26,6 @@ def debug_run_cell(req, warnings):
     circuit = cell.get("external_circuit", {})
     U = circuit.get("voltage_V", 2.0)
     duration_s = circuit.get("duration_s", 3600)
-    mode = circuit.get("mode", "galvanostatic")
     current_density = circuit.get("current_density_A_m2", 100.0)
     F_CONST = 96485.332
     area = cell.get("membrane", {}).get("area_m2", 0.01)
@@ -40,7 +38,6 @@ def debug_run_cell(req, warnings):
     )
     
     dt = 10.0
-    history = []
     system_cache = {}
     
     moles_anode = {r["formula"]: r["moles"] for r in cell["anode"]["solution"]["species"]}

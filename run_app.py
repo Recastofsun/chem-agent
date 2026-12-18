@@ -2,7 +2,6 @@
 Chem-Agent v2.0 — Desktop launcher (PyWebView).
 Открывает нативное окно Windows с WebView2. Без HTTP-сервера и браузера.
 """
-import os
 import sys
 import logging
 from pathlib import Path

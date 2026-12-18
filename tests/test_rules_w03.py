@@ -99,7 +99,8 @@ def test_cyanide_rule_needs_cyanide_complex():
     from chem_agent.parser.classifier import is_cyanide_complex
     assert all(is_cyanide_complex(parse_formula(f)) for f in ("K3(Fe(CN)6)", "K4[Fe(CN)6]", "Ag(CN)2-"))
     assert not any(is_cyanide_complex(parse_formula(f)) for f in ("KCN", "HCN", "KSCN", "Na2CO3"))
-    fired = lambda fs: {f["id"] for f in evaluate(_ctx([(f, 0.01) for f in fs])).fired}
+    def fired(fs):
+        return {f["id"] for f in evaluate(_ctx([(f, 0.01) for f in fs])).fired}
     assert "cyanide_complexes_stable" in fired(["K3(Fe(CN)6)", "KOH"])
     assert "cyanide_complexes_stable" not in fired(["Na2CO3", "HCl"])
 

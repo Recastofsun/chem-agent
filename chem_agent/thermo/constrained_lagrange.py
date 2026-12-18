@@ -4,7 +4,6 @@
 """
 from __future__ import annotations
 
-import numpy as np
 from .equilibrium import EqProblem, solve
 from ..energy.database import get_db
 

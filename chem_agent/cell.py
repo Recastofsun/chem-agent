@@ -404,7 +404,6 @@ def run_cell(agent: Any, req: dict, warnings: list[str]) -> dict:
             n_an = conc_an_m3.get(ion, 0.0) * vol_an_m3
             n_cat = conc_cat_m3.get(ion, 0.0) * vol_cat_m3
             c_an_new = new_conc_an_m3[ion]
-            c_cat_new = new_conc_cat_m3.get(ion, 0.0)
             # Перенос из анода в катод: n_t = n_an_old - n_an_new (= n_cat_new - n_cat_old)
             n_t = conc_an_m3.get(ion, 0.0) * vol_an_m3 - c_an_new * vol_an_m3
             # Ограничиваем по запасу в доноре (аноде для n_t>0, катоде для n_t<0)

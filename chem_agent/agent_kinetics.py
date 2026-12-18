@@ -23,7 +23,7 @@ from .conditions.temperature import profile_points, scan_range
 from .kinetics import barrier as barrier_mod
 from .kinetics.integration import integrate
 from .search.ranker import Analysis, analyze
-from .thermo.gibbs import R, T0, dGf_T
+from .thermo.gibbs import R, dGf_T
 from .uncertainty.ensemble import SIZES, draws, summarize
 
 

@@ -19,7 +19,7 @@ class TestNewSpeciesPresence:
             s.formula == "NH4SO4-" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"NH4SO4-(aq) не найден в staging.db"
+        assert found, "NH4SO4-(aq) не найден в staging.db"
 
     def test_caco3_aq_exists(self, agent_staging):
         """Проверка наличия CaCO3(aq) в БД."""
@@ -28,7 +28,7 @@ class TestNewSpeciesPresence:
             s.formula == "CaCO3" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"CaCO3(aq) не найден в staging.db"
+        assert found, "CaCO3(aq) не найден в staging.db"
 
     def test_cahco3_aq_exists(self, agent_staging):
         """Проверка наличия CaHCO3+(aq) в БД."""
@@ -37,7 +37,7 @@ class TestNewSpeciesPresence:
             s.formula == "CaHCO3+" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"CaHCO3+(aq) не найден в staging.db"
+        assert found, "CaHCO3+(aq) не найден в staging.db"
 
     def test_caso4_aq_exists(self, agent_staging):
         """Проверка наличия CaSO4(aq) в БД."""
@@ -46,7 +46,7 @@ class TestNewSpeciesPresence:
             s.formula == "CaSO4" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"CaSO4(aq) не найден в staging.db"
+        assert found, "CaSO4(aq) не найден в staging.db"
 
     def test_cahso4_aq_exists(self, agent_staging):
         """Проверка наличия CaHSO4+(aq) в БД."""
@@ -55,7 +55,7 @@ class TestNewSpeciesPresence:
             s.formula == "CaHSO4+" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"CaHSO4+(aq) не найден в staging.db"
+        assert found, "CaHSO4+(aq) не найден в staging.db"
 
     def test_capo4_aq_exists(self, agent_staging):
         """Проверка наличия CaPO4-(aq) в БД."""
@@ -64,7 +64,7 @@ class TestNewSpeciesPresence:
             s.formula == "CaPO4-" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"CaPO4-(aq) не найден в staging.db"
+        assert found, "CaPO4-(aq) не найден в staging.db"
 
     def test_cahpo4_aq_exists(self, agent_staging):
         """Проверка наличия CaHPO4(aq) в БД."""
@@ -73,7 +73,7 @@ class TestNewSpeciesPresence:
             s.formula == "CaHPO4" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"CaHPO4(aq) не найден в staging.db"
+        assert found, "CaHPO4(aq) не найден в staging.db"
 
     def test_cah2po4_aq_exists(self, agent_staging):
         """Проверка наличия CaH2PO4+(aq) в БД."""
@@ -82,7 +82,7 @@ class TestNewSpeciesPresence:
             s.formula == "CaH2PO4+" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"CaH2PO4+(aq) не найден в staging.db"
+        assert found, "CaH2PO4+(aq) не найден в staging.db"
 
     def test_mgco3_aq_exists(self, agent_staging):
         """Проверка наличия MgCO3(aq) в БД."""
@@ -91,7 +91,7 @@ class TestNewSpeciesPresence:
             s.formula == "MgCO3" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"MgCO3(aq) не найден в staging.db"
+        assert found, "MgCO3(aq) не найден в staging.db"
 
     def test_mghco3_aq_exists(self, agent_staging):
         """Проверка наличия MgHCO3+(aq) в БД."""
@@ -100,7 +100,7 @@ class TestNewSpeciesPresence:
             s.formula == "MgHCO3+" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"MgHCO3+(aq) не найден в staging.db"
+        assert found, "MgHCO3+(aq) не найден в staging.db"
 
     def test_mgso4_aq_exists(self, agent_staging):
         """Проверка наличия MgSO4(aq) в БД."""
@@ -109,7 +109,7 @@ class TestNewSpeciesPresence:
             s.formula == "MgSO4" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"MgSO4(aq) не найден в staging.db"
+        assert found, "MgSO4(aq) не найден в staging.db"
 
     def test_mg_so4_2_2_aq_exists(self, agent_staging):
         """Проверка наличия Mg(SO4)2-2(aq) в БД."""
@@ -118,7 +118,7 @@ class TestNewSpeciesPresence:
             s.formula == "Mg(SO4)2-2" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"Mg(SO4)2-2(aq) не найден в staging.db"
+        assert found, "Mg(SO4)2-2(aq) не найден в staging.db"
 
     def test_mgpo4_aq_exists(self, agent_staging):
         """Проверка наличия MgPO4-(aq) в БД."""
@@ -127,7 +127,7 @@ class TestNewSpeciesPresence:
             s.formula == "MgPO4-" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"MgPO4-(aq) не найден в staging.db"
+        assert found, "MgPO4-(aq) не найден в staging.db"
 
     def test_mghpo4_aq_exists(self, agent_staging):
         """Проверка наличия MgHPO4(aq) в БД."""
@@ -136,7 +136,7 @@ class TestNewSpeciesPresence:
             s.formula == "MgHPO4" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"MgHPO4(aq) не найден в staging.db"
+        assert found, "MgHPO4(aq) не найден в staging.db"
 
     def test_mgh2po4_aq_exists(self, agent_staging):
         """Проверка наличия MgH2PO4+(aq) в БД."""
@@ -145,7 +145,7 @@ class TestNewSpeciesPresence:
             s.formula == "MgH2PO4+" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"MgH2PO4+(aq) не найден в staging.db"
+        assert found, "MgH2PO4+(aq) не найден в staging.db"
 
     def test_mgf_aq_exists(self, agent_staging):
         """Проверка наличия MgF+(aq) в БД."""
@@ -154,7 +154,7 @@ class TestNewSpeciesPresence:
             s.formula == "MgF+" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"MgF+(aq) не найден в staging.db"
+        assert found, "MgF+(aq) не найден в staging.db"
 
     def test_naso4_aq_exists(self, agent_staging):
         """Проверка наличия NaSO4-(aq) в БД."""
@@ -163,7 +163,7 @@ class TestNewSpeciesPresence:
             s.formula == "NaSO4-" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"NaSO4-(aq) не найден в staging.db"
+        assert found, "NaSO4-(aq) не найден в staging.db"
 
     def test_nahpo4_aq_exists(self, agent_staging):
         """Проверка наличия NaHPO4-(aq) в БД."""
@@ -172,7 +172,7 @@ class TestNewSpeciesPresence:
             s.formula == "NaHPO4-" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"NaHPO4-(aq) не найден в staging.db"
+        assert found, "NaHPO4-(aq) не найден в staging.db"
 
     def test_kso4_aq_exists(self, agent_staging):
         """Проверка наличия KSO4-(aq) в БД."""
@@ -181,7 +181,7 @@ class TestNewSpeciesPresence:
             s.formula == "KSO4-" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"KSO4-(aq) не найден в staging.db"
+        assert found, "KSO4-(aq) не найден в staging.db"
 
     def test_khpo4_aq_exists(self, agent_staging):
         """Проверка наличия KHPO4-(aq) в БД."""
@@ -190,7 +190,7 @@ class TestNewSpeciesPresence:
             s.formula == "KHPO4-" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"KHPO4-(aq) не найден в staging.db"
+        assert found, "KHPO4-(aq) не найден в staging.db"
 
     def test_fecl_aq_exists(self, agent_staging):
         """Проверка наличия FeCl+(aq) в БД."""
@@ -199,7 +199,7 @@ class TestNewSpeciesPresence:
             s.formula == "FeCl+" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"FeCl+(aq) не найден в staging.db"
+        assert found, "FeCl+(aq) не найден в staging.db"
 
     def test_feco3_aq_exists(self, agent_staging):
         """Проверка наличия FeCO3(aq) в БД."""
@@ -208,7 +208,7 @@ class TestNewSpeciesPresence:
             s.formula == "FeCO3" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"FeCO3(aq) не найден в staging.db"
+        assert found, "FeCO3(aq) не найден в staging.db"
 
     def test_fehco3_aq_exists(self, agent_staging):
         """Проверка наличия FeHCO3+(aq) в БД."""
@@ -217,7 +217,7 @@ class TestNewSpeciesPresence:
             s.formula == "FeHCO3+" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"FeHCO3+(aq) не найден в staging.db"
+        assert found, "FeHCO3+(aq) не найден в staging.db"
 
     def test_feso4_aq_exists(self, agent_staging):
         """Проверка наличия FeSO4(aq) в БД."""
@@ -226,7 +226,7 @@ class TestNewSpeciesPresence:
             s.formula == "FeSO4" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"FeSO4(aq) не найден в staging.db"
+        assert found, "FeSO4(aq) не найден в staging.db"
 
     def test_fehso4_aq_exists(self, agent_staging):
         """Проверка наличия FeHSO4+(aq) в БД."""
@@ -235,7 +235,7 @@ class TestNewSpeciesPresence:
             s.formula == "FeHSO4+" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"FeHSO4+(aq) не найден в staging.db"
+        assert found, "FeHSO4+(aq) не найден в staging.db"
 
     def test_fe_hs_2_aq_exists(self, agent_staging):
         """Проверка наличия Fe(HS)2(aq) в БД."""
@@ -244,7 +244,7 @@ class TestNewSpeciesPresence:
             s.formula == "Fe(HS)2" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"Fe(HS)2(aq) не найден в staging.db"
+        assert found, "Fe(HS)2(aq) не найден в staging.db"
 
     def test_fe_hs_3_aq_exists(self, agent_staging):
         """Проверка наличия Fe(HS)3-(aq) в БД."""
@@ -253,7 +253,7 @@ class TestNewSpeciesPresence:
             s.formula == "Fe(HS)3-" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"Fe(HS)3-(aq) не найден в staging.db"
+        assert found, "Fe(HS)3-(aq) не найден в staging.db"
 
     def test_fehpo4_aq_exists(self, agent_staging):
         """Проверка наличия FeHPO4(aq) в БД."""
@@ -262,7 +262,7 @@ class TestNewSpeciesPresence:
             s.formula == "FeHPO4" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"FeHPO4(aq) не найден в staging.db"
+        assert found, "FeHPO4(aq) не найден в staging.db"
 
     def test_feh2po4_aq_exists(self, agent_staging):
         """Проверка наличия FeH2PO4+(aq) в БД."""
@@ -271,7 +271,7 @@ class TestNewSpeciesPresence:
             s.formula == "FeH2PO4+" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"FeH2PO4+(aq) не найден в staging.db"
+        assert found, "FeH2PO4+(aq) не найден в staging.db"
 
     def test_fef_aq_exists(self, agent_staging):
         """Проверка наличия FeF+(aq) в БД."""
@@ -280,7 +280,7 @@ class TestNewSpeciesPresence:
             s.formula == "FeF+" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"FeF+(aq) не найден в staging.db"
+        assert found, "FeF+(aq) не найден в staging.db"
 
     def test_fecl_2_aq_exists(self, agent_staging):
         """Проверка наличия FeCl+2(aq) в БД."""
@@ -289,7 +289,7 @@ class TestNewSpeciesPresence:
             s.formula == "FeCl+2" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"FeCl+2(aq) не найден в staging.db"
+        assert found, "FeCl+2(aq) не найден в staging.db"
 
     def test_fecl2_aq_exists(self, agent_staging):
         """Проверка наличия FeCl2+(aq) в БД."""
@@ -298,7 +298,7 @@ class TestNewSpeciesPresence:
             s.formula == "FeCl2+" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"FeCl2+(aq) не найден в staging.db"
+        assert found, "FeCl2+(aq) не найден в staging.db"
 
     def test_fecl3_aq_exists(self, agent_staging):
         """Проверка наличия FeCl3(aq) в БД."""
@@ -307,16 +307,16 @@ class TestNewSpeciesPresence:
             s.formula == "FeCl3" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"FeCl3(aq) не найден в staging.db"
+        assert found, "FeCl3(aq) не найден в staging.db"
 
-    def test_feso4_aq_exists(self, agent_staging):
+    def test_feso4_cation_aq_exists(self, agent_staging):
         """Проверка наличия FeSO4+(aq) в БД."""
         db = agent_staging.db
         found = any(
             s.formula == "FeSO4+" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"FeSO4+(aq) не найден в staging.db"
+        assert found, "FeSO4+(aq) не найден в staging.db"
 
     def test_fehso4_2_aq_exists(self, agent_staging):
         """Проверка наличия FeHSO4+2(aq) в БД."""
@@ -325,7 +325,7 @@ class TestNewSpeciesPresence:
             s.formula == "FeHSO4+2" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"FeHSO4+2(aq) не найден в staging.db"
+        assert found, "FeHSO4+2(aq) не найден в staging.db"
 
     def test_fe_so4_2_aq_exists(self, agent_staging):
         """Проверка наличия Fe(SO4)2-(aq) в БД."""
@@ -334,16 +334,16 @@ class TestNewSpeciesPresence:
             s.formula == "Fe(SO4)2-" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"Fe(SO4)2-(aq) не найден в staging.db"
+        assert found, "Fe(SO4)2-(aq) не найден в staging.db"
 
-    def test_fehpo4_aq_exists(self, agent_staging):
+    def test_fehpo4_cation_aq_exists(self, agent_staging):
         """Проверка наличия FeHPO4+(aq) в БД."""
         db = agent_staging.db
         found = any(
             s.formula == "FeHPO4+" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"FeHPO4+(aq) не найден в staging.db"
+        assert found, "FeHPO4+(aq) не найден в staging.db"
 
     def test_feh2po4_2_aq_exists(self, agent_staging):
         """Проверка наличия FeH2PO4+2(aq) в БД."""
@@ -352,7 +352,7 @@ class TestNewSpeciesPresence:
             s.formula == "FeH2PO4+2" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"FeH2PO4+2(aq) не найден в staging.db"
+        assert found, "FeH2PO4+2(aq) не найден в staging.db"
 
     def test_fef_2_aq_exists(self, agent_staging):
         """Проверка наличия FeF+2(aq) в БД."""
@@ -361,7 +361,7 @@ class TestNewSpeciesPresence:
             s.formula == "FeF+2" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"FeF+2(aq) не найден в staging.db"
+        assert found, "FeF+2(aq) не найден в staging.db"
 
     def test_fef2_aq_exists(self, agent_staging):
         """Проверка наличия FeF2+(aq) в БД."""
@@ -370,7 +370,7 @@ class TestNewSpeciesPresence:
             s.formula == "FeF2+" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"FeF2+(aq) не найден в staging.db"
+        assert found, "FeF2+(aq) не найден в staging.db"
 
     def test_fef3_aq_exists(self, agent_staging):
         """Проверка наличия FeF3(aq) в БД."""
@@ -379,7 +379,7 @@ class TestNewSpeciesPresence:
             s.formula == "FeF3" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"FeF3(aq) не найден в staging.db"
+        assert found, "FeF3(aq) не найден в staging.db"
 
     def test_mncl_aq_exists(self, agent_staging):
         """Проверка наличия MnCl+(aq) в БД."""
@@ -388,7 +388,7 @@ class TestNewSpeciesPresence:
             s.formula == "MnCl+" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"MnCl+(aq) не найден в staging.db"
+        assert found, "MnCl+(aq) не найден в staging.db"
 
     def test_mncl2_aq_exists(self, agent_staging):
         """Проверка наличия MnCl2(aq) в БД."""
@@ -397,7 +397,7 @@ class TestNewSpeciesPresence:
             s.formula == "MnCl2" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"MnCl2(aq) не найден в staging.db"
+        assert found, "MnCl2(aq) не найден в staging.db"
 
     def test_mnco3_aq_exists(self, agent_staging):
         """Проверка наличия MnCO3(aq) в БД."""
@@ -406,7 +406,7 @@ class TestNewSpeciesPresence:
             s.formula == "MnCO3" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"MnCO3(aq) не найден в staging.db"
+        assert found, "MnCO3(aq) не найден в staging.db"
 
     def test_mnhco3_aq_exists(self, agent_staging):
         """Проверка наличия MnHCO3+(aq) в БД."""
@@ -415,7 +415,7 @@ class TestNewSpeciesPresence:
             s.formula == "MnHCO3+" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"MnHCO3+(aq) не найден в staging.db"
+        assert found, "MnHCO3+(aq) не найден в staging.db"
 
     def test_mnso4_aq_exists(self, agent_staging):
         """Проверка наличия MnSO4(aq) в БД."""
@@ -424,7 +424,7 @@ class TestNewSpeciesPresence:
             s.formula == "MnSO4" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"MnSO4(aq) не найден в staging.db"
+        assert found, "MnSO4(aq) не найден в staging.db"
 
     def test_mn_no3_2_aq_exists(self, agent_staging):
         """Проверка наличия Mn(NO3)2(aq) в БД."""
@@ -433,7 +433,7 @@ class TestNewSpeciesPresence:
             s.formula == "Mn(NO3)2" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"Mn(NO3)2(aq) не найден в staging.db"
+        assert found, "Mn(NO3)2(aq) не найден в staging.db"
 
     def test_mnf_aq_exists(self, agent_staging):
         """Проверка наличия MnF+(aq) в БД."""
@@ -442,7 +442,7 @@ class TestNewSpeciesPresence:
             s.formula == "MnF+" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"MnF+(aq) не найден в staging.db"
+        assert found, "MnF+(aq) не найден в staging.db"
 
     def test_also4_aq_exists(self, agent_staging):
         """Проверка наличия AlSO4+(aq) в БД."""
@@ -451,7 +451,7 @@ class TestNewSpeciesPresence:
             s.formula == "AlSO4+" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"AlSO4+(aq) не найден в staging.db"
+        assert found, "AlSO4+(aq) не найден в staging.db"
 
     def test_al_so4_2_aq_exists(self, agent_staging):
         """Проверка наличия Al(SO4)2-(aq) в БД."""
@@ -460,7 +460,7 @@ class TestNewSpeciesPresence:
             s.formula == "Al(SO4)2-" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"Al(SO4)2-(aq) не найден в staging.db"
+        assert found, "Al(SO4)2-(aq) не найден в staging.db"
 
     def test_alhso4_2_aq_exists(self, agent_staging):
         """Проверка наличия AlHSO4+2(aq) в БД."""
@@ -469,7 +469,7 @@ class TestNewSpeciesPresence:
             s.formula == "AlHSO4+2" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"AlHSO4+2(aq) не найден в staging.db"
+        assert found, "AlHSO4+2(aq) не найден в staging.db"
 
     def test_alf_2_aq_exists(self, agent_staging):
         """Проверка наличия AlF+2(aq) в БД."""
@@ -478,7 +478,7 @@ class TestNewSpeciesPresence:
             s.formula == "AlF+2" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"AlF+2(aq) не найден в staging.db"
+        assert found, "AlF+2(aq) не найден в staging.db"
 
     def test_alf2_aq_exists(self, agent_staging):
         """Проверка наличия AlF2+(aq) в БД."""
@@ -487,7 +487,7 @@ class TestNewSpeciesPresence:
             s.formula == "AlF2+" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"AlF2+(aq) не найден в staging.db"
+        assert found, "AlF2+(aq) не найден в staging.db"
 
     def test_alf3_aq_exists(self, agent_staging):
         """Проверка наличия AlF3(aq) в БД."""
@@ -496,7 +496,7 @@ class TestNewSpeciesPresence:
             s.formula == "AlF3" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"AlF3(aq) не найден в staging.db"
+        assert found, "AlF3(aq) не найден в staging.db"
 
     def test_alf4_aq_exists(self, agent_staging):
         """Проверка наличия AlF4-(aq) в БД."""
@@ -505,7 +505,7 @@ class TestNewSpeciesPresence:
             s.formula == "AlF4-" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"AlF4-(aq) не найден в staging.db"
+        assert found, "AlF4-(aq) не найден в staging.db"
 
     def test_baco3_aq_exists(self, agent_staging):
         """Проверка наличия BaCO3(aq) в БД."""
@@ -514,7 +514,7 @@ class TestNewSpeciesPresence:
             s.formula == "BaCO3" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"BaCO3(aq) не найден в staging.db"
+        assert found, "BaCO3(aq) не найден в staging.db"
 
     def test_bahco3_aq_exists(self, agent_staging):
         """Проверка наличия BaHCO3+(aq) в БД."""
@@ -523,7 +523,7 @@ class TestNewSpeciesPresence:
             s.formula == "BaHCO3+" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"BaHCO3+(aq) не найден в staging.db"
+        assert found, "BaHCO3+(aq) не найден в staging.db"
 
     def test_srhco3_aq_exists(self, agent_staging):
         """Проверка наличия SrHCO3+(aq) в БД."""
@@ -532,7 +532,7 @@ class TestNewSpeciesPresence:
             s.formula == "SrHCO3+" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"SrHCO3+(aq) не найден в staging.db"
+        assert found, "SrHCO3+(aq) не найден в staging.db"
 
     def test_srco3_aq_exists(self, agent_staging):
         """Проверка наличия SrCO3(aq) в БД."""
@@ -541,7 +541,7 @@ class TestNewSpeciesPresence:
             s.formula == "SrCO3" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"SrCO3(aq) не найден в staging.db"
+        assert found, "SrCO3(aq) не найден в staging.db"
 
     def test_srso4_aq_exists(self, agent_staging):
         """Проверка наличия SrSO4(aq) в БД."""
@@ -550,7 +550,7 @@ class TestNewSpeciesPresence:
             s.formula == "SrSO4" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"SrSO4(aq) не найден в staging.db"
+        assert found, "SrSO4(aq) не найден в staging.db"
 
     def test_liso4_aq_exists(self, agent_staging):
         """Проверка наличия LiSO4-(aq) в БД."""
@@ -559,16 +559,16 @@ class TestNewSpeciesPresence:
             s.formula == "LiSO4-" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"LiSO4-(aq) не найден в staging.db"
+        assert found, "LiSO4-(aq) не найден в staging.db"
 
-    def test_cucl2_aq_exists(self, agent_staging):
+    def test_cucl2_anion_aq_exists(self, agent_staging):
         """Проверка наличия CuCl2-(aq) в БД."""
         db = agent_staging.db
         found = any(
             s.formula == "CuCl2-" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"CuCl2-(aq) не найден в staging.db"
+        assert found, "CuCl2-(aq) не найден в staging.db"
 
     def test_cucl3_2_aq_exists(self, agent_staging):
         """Проверка наличия CuCl3-2(aq) в БД."""
@@ -577,7 +577,7 @@ class TestNewSpeciesPresence:
             s.formula == "CuCl3-2" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"CuCl3-2(aq) не найден в staging.db"
+        assert found, "CuCl3-2(aq) не найден в staging.db"
 
     def test_cuco3_aq_exists(self, agent_staging):
         """Проверка наличия CuCO3(aq) в БД."""
@@ -586,7 +586,7 @@ class TestNewSpeciesPresence:
             s.formula == "CuCO3" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"CuCO3(aq) не найден в staging.db"
+        assert found, "CuCO3(aq) не найден в staging.db"
 
     def test_cu_co3_2_2_aq_exists(self, agent_staging):
         """Проверка наличия Cu(CO3)2-2(aq) в БД."""
@@ -595,7 +595,7 @@ class TestNewSpeciesPresence:
             s.formula == "Cu(CO3)2-2" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"Cu(CO3)2-2(aq) не найден в staging.db"
+        assert found, "Cu(CO3)2-2(aq) не найден в staging.db"
 
     def test_cuhco3_aq_exists(self, agent_staging):
         """Проверка наличия CuHCO3+(aq) в БД."""
@@ -604,7 +604,7 @@ class TestNewSpeciesPresence:
             s.formula == "CuHCO3+" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"CuHCO3+(aq) не найден в staging.db"
+        assert found, "CuHCO3+(aq) не найден в staging.db"
 
     def test_cucl_aq_exists(self, agent_staging):
         """Проверка наличия CuCl+(aq) в БД."""
@@ -613,7 +613,7 @@ class TestNewSpeciesPresence:
             s.formula == "CuCl+" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"CuCl+(aq) не найден в staging.db"
+        assert found, "CuCl+(aq) не найден в staging.db"
 
     def test_cucl2_aq_exists(self, agent_staging):
         """Проверка наличия CuCl2(aq) в БД."""
@@ -622,7 +622,7 @@ class TestNewSpeciesPresence:
             s.formula == "CuCl2" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"CuCl2(aq) не найден в staging.db"
+        assert found, "CuCl2(aq) не найден в staging.db"
 
     def test_cuf_aq_exists(self, agent_staging):
         """Проверка наличия CuF+(aq) в БД."""
@@ -631,7 +631,7 @@ class TestNewSpeciesPresence:
             s.formula == "CuF+" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"CuF+(aq) не найден в staging.db"
+        assert found, "CuF+(aq) не найден в staging.db"
 
     def test_cuso4_aq_exists(self, agent_staging):
         """Проверка наличия CuSO4(aq) в БД."""
@@ -640,7 +640,7 @@ class TestNewSpeciesPresence:
             s.formula == "CuSO4" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"CuSO4(aq) не найден в staging.db"
+        assert found, "CuSO4(aq) не найден в staging.db"
 
     def test_cu_hs_3_aq_exists(self, agent_staging):
         """Проверка наличия Cu(HS)3-(aq) в БД."""
@@ -649,7 +649,7 @@ class TestNewSpeciesPresence:
             s.formula == "Cu(HS)3-" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"Cu(HS)3-(aq) не найден в staging.db"
+        assert found, "Cu(HS)3-(aq) не найден в staging.db"
 
     def test_zncl_aq_exists(self, agent_staging):
         """Проверка наличия ZnCl+(aq) в БД."""
@@ -658,7 +658,7 @@ class TestNewSpeciesPresence:
             s.formula == "ZnCl+" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"ZnCl+(aq) не найден в staging.db"
+        assert found, "ZnCl+(aq) не найден в staging.db"
 
     def test_zncl2_aq_exists(self, agent_staging):
         """Проверка наличия ZnCl2(aq) в БД."""
@@ -667,7 +667,7 @@ class TestNewSpeciesPresence:
             s.formula == "ZnCl2" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"ZnCl2(aq) не найден в staging.db"
+        assert found, "ZnCl2(aq) не найден в staging.db"
 
     def test_zncl3_aq_exists(self, agent_staging):
         """Проверка наличия ZnCl3-(aq) в БД."""
@@ -676,7 +676,7 @@ class TestNewSpeciesPresence:
             s.formula == "ZnCl3-" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"ZnCl3-(aq) не найден в staging.db"
+        assert found, "ZnCl3-(aq) не найден в staging.db"
 
     def test_zncl4_2_aq_exists(self, agent_staging):
         """Проверка наличия ZnCl4-2(aq) в БД."""
@@ -685,7 +685,7 @@ class TestNewSpeciesPresence:
             s.formula == "ZnCl4-2" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"ZnCl4-2(aq) не найден в staging.db"
+        assert found, "ZnCl4-2(aq) не найден в staging.db"
 
     def test_zn_hs_2_aq_exists(self, agent_staging):
         """Проверка наличия Zn(HS)2(aq) в БД."""
@@ -694,7 +694,7 @@ class TestNewSpeciesPresence:
             s.formula == "Zn(HS)2" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"Zn(HS)2(aq) не найден в staging.db"
+        assert found, "Zn(HS)2(aq) не найден в staging.db"
 
     def test_zn_hs_3_aq_exists(self, agent_staging):
         """Проверка наличия Zn(HS)3-(aq) в БД."""
@@ -703,7 +703,7 @@ class TestNewSpeciesPresence:
             s.formula == "Zn(HS)3-" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"Zn(HS)3-(aq) не найден в staging.db"
+        assert found, "Zn(HS)3-(aq) не найден в staging.db"
 
     def test_znco3_aq_exists(self, agent_staging):
         """Проверка наличия ZnCO3(aq) в БД."""
@@ -712,7 +712,7 @@ class TestNewSpeciesPresence:
             s.formula == "ZnCO3" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"ZnCO3(aq) не найден в staging.db"
+        assert found, "ZnCO3(aq) не найден в staging.db"
 
     def test_zn_co3_2_2_aq_exists(self, agent_staging):
         """Проверка наличия Zn(CO3)2-2(aq) в БД."""
@@ -721,7 +721,7 @@ class TestNewSpeciesPresence:
             s.formula == "Zn(CO3)2-2" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"Zn(CO3)2-2(aq) не найден в staging.db"
+        assert found, "Zn(CO3)2-2(aq) не найден в staging.db"
 
     def test_znhco3_aq_exists(self, agent_staging):
         """Проверка наличия ZnHCO3+(aq) в БД."""
@@ -730,7 +730,7 @@ class TestNewSpeciesPresence:
             s.formula == "ZnHCO3+" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"ZnHCO3+(aq) не найден в staging.db"
+        assert found, "ZnHCO3+(aq) не найден в staging.db"
 
     def test_znso4_aq_exists(self, agent_staging):
         """Проверка наличия ZnSO4(aq) в БД."""
@@ -739,7 +739,7 @@ class TestNewSpeciesPresence:
             s.formula == "ZnSO4" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"ZnSO4(aq) не найден в staging.db"
+        assert found, "ZnSO4(aq) не найден в staging.db"
 
     def test_zn_so4_2_2_aq_exists(self, agent_staging):
         """Проверка наличия Zn(SO4)2-2(aq) в БД."""
@@ -748,7 +748,7 @@ class TestNewSpeciesPresence:
             s.formula == "Zn(SO4)2-2" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"Zn(SO4)2-2(aq) не найден в staging.db"
+        assert found, "Zn(SO4)2-2(aq) не найден в staging.db"
 
     def test_znf_aq_exists(self, agent_staging):
         """Проверка наличия ZnF+(aq) в БД."""
@@ -757,7 +757,7 @@ class TestNewSpeciesPresence:
             s.formula == "ZnF+" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"ZnF+(aq) не найден в staging.db"
+        assert found, "ZnF+(aq) не найден в staging.db"
 
     def test_cdno3_aq_exists(self, agent_staging):
         """Проверка наличия CdNO3+(aq) в БД."""
@@ -766,7 +766,7 @@ class TestNewSpeciesPresence:
             s.formula == "CdNO3+" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"CdNO3+(aq) не найден в staging.db"
+        assert found, "CdNO3+(aq) не найден в staging.db"
 
     def test_cdcl_aq_exists(self, agent_staging):
         """Проверка наличия CdCl+(aq) в БД."""
@@ -775,7 +775,7 @@ class TestNewSpeciesPresence:
             s.formula == "CdCl+" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"CdCl+(aq) не найден в staging.db"
+        assert found, "CdCl+(aq) не найден в staging.db"
 
     def test_cdcl2_aq_exists(self, agent_staging):
         """Проверка наличия CdCl2(aq) в БД."""
@@ -784,7 +784,7 @@ class TestNewSpeciesPresence:
             s.formula == "CdCl2" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"CdCl2(aq) не найден в staging.db"
+        assert found, "CdCl2(aq) не найден в staging.db"
 
     def test_cdcl3_aq_exists(self, agent_staging):
         """Проверка наличия CdCl3-(aq) в БД."""
@@ -793,7 +793,7 @@ class TestNewSpeciesPresence:
             s.formula == "CdCl3-" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"CdCl3-(aq) не найден в staging.db"
+        assert found, "CdCl3-(aq) не найден в staging.db"
 
     def test_cdco3_aq_exists(self, agent_staging):
         """Проверка наличия CdCO3(aq) в БД."""
@@ -802,7 +802,7 @@ class TestNewSpeciesPresence:
             s.formula == "CdCO3" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"CdCO3(aq) не найден в staging.db"
+        assert found, "CdCO3(aq) не найден в staging.db"
 
     def test_cd_co3_2_2_aq_exists(self, agent_staging):
         """Проверка наличия Cd(CO3)2-2(aq) в БД."""
@@ -811,7 +811,7 @@ class TestNewSpeciesPresence:
             s.formula == "Cd(CO3)2-2" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"Cd(CO3)2-2(aq) не найден в staging.db"
+        assert found, "Cd(CO3)2-2(aq) не найден в staging.db"
 
     def test_cdhco3_aq_exists(self, agent_staging):
         """Проверка наличия CdHCO3+(aq) в БД."""
@@ -820,7 +820,7 @@ class TestNewSpeciesPresence:
             s.formula == "CdHCO3+" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"CdHCO3+(aq) не найден в staging.db"
+        assert found, "CdHCO3+(aq) не найден в staging.db"
 
     def test_cdso4_aq_exists(self, agent_staging):
         """Проверка наличия CdSO4(aq) в БД."""
@@ -829,7 +829,7 @@ class TestNewSpeciesPresence:
             s.formula == "CdSO4" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"CdSO4(aq) не найден в staging.db"
+        assert found, "CdSO4(aq) не найден в staging.db"
 
     def test_cd_so4_2_2_aq_exists(self, agent_staging):
         """Проверка наличия Cd(SO4)2-2(aq) в БД."""
@@ -838,7 +838,7 @@ class TestNewSpeciesPresence:
             s.formula == "Cd(SO4)2-2" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"Cd(SO4)2-2(aq) не найден в staging.db"
+        assert found, "Cd(SO4)2-2(aq) не найден в staging.db"
 
     def test_cdbr_aq_exists(self, agent_staging):
         """Проверка наличия CdBr+(aq) в БД."""
@@ -847,7 +847,7 @@ class TestNewSpeciesPresence:
             s.formula == "CdBr+" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"CdBr+(aq) не найден в staging.db"
+        assert found, "CdBr+(aq) не найден в staging.db"
 
     def test_cdbr2_aq_exists(self, agent_staging):
         """Проверка наличия CdBr2(aq) в БД."""
@@ -856,7 +856,7 @@ class TestNewSpeciesPresence:
             s.formula == "CdBr2" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"CdBr2(aq) не найден в staging.db"
+        assert found, "CdBr2(aq) не найден в staging.db"
 
     def test_cdf_aq_exists(self, agent_staging):
         """Проверка наличия CdF+(aq) в БД."""
@@ -865,7 +865,7 @@ class TestNewSpeciesPresence:
             s.formula == "CdF+" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"CdF+(aq) не найден в staging.db"
+        assert found, "CdF+(aq) не найден в staging.db"
 
     def test_cdf2_aq_exists(self, agent_staging):
         """Проверка наличия CdF2(aq) в БД."""
@@ -874,7 +874,7 @@ class TestNewSpeciesPresence:
             s.formula == "CdF2" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"CdF2(aq) не найден в staging.db"
+        assert found, "CdF2(aq) не найден в staging.db"
 
     def test_cdhs_aq_exists(self, agent_staging):
         """Проверка наличия CdHS+(aq) в БД."""
@@ -883,7 +883,7 @@ class TestNewSpeciesPresence:
             s.formula == "CdHS+" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"CdHS+(aq) не найден в staging.db"
+        assert found, "CdHS+(aq) не найден в staging.db"
 
     def test_cd_hs_2_aq_exists(self, agent_staging):
         """Проверка наличия Cd(HS)2(aq) в БД."""
@@ -892,7 +892,7 @@ class TestNewSpeciesPresence:
             s.formula == "Cd(HS)2" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"Cd(HS)2(aq) не найден в staging.db"
+        assert found, "Cd(HS)2(aq) не найден в staging.db"
 
     def test_cd_hs_3_aq_exists(self, agent_staging):
         """Проверка наличия Cd(HS)3-(aq) в БД."""
@@ -901,7 +901,7 @@ class TestNewSpeciesPresence:
             s.formula == "Cd(HS)3-" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"Cd(HS)3-(aq) не найден в staging.db"
+        assert found, "Cd(HS)3-(aq) не найден в staging.db"
 
     def test_cd_hs_4_2_aq_exists(self, agent_staging):
         """Проверка наличия Cd(HS)4-2(aq) в БД."""
@@ -910,7 +910,7 @@ class TestNewSpeciesPresence:
             s.formula == "Cd(HS)4-2" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"Cd(HS)4-2(aq) не найден в staging.db"
+        assert found, "Cd(HS)4-2(aq) не найден в staging.db"
 
     def test_pbcl_aq_exists(self, agent_staging):
         """Проверка наличия PbCl+(aq) в БД."""
@@ -919,7 +919,7 @@ class TestNewSpeciesPresence:
             s.formula == "PbCl+" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"PbCl+(aq) не найден в staging.db"
+        assert found, "PbCl+(aq) не найден в staging.db"
 
     def test_pbcl2_aq_exists(self, agent_staging):
         """Проверка наличия PbCl2(aq) в БД."""
@@ -928,7 +928,7 @@ class TestNewSpeciesPresence:
             s.formula == "PbCl2" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"PbCl2(aq) не найден в staging.db"
+        assert found, "PbCl2(aq) не найден в staging.db"
 
     def test_pbcl3_aq_exists(self, agent_staging):
         """Проверка наличия PbCl3-(aq) в БД."""
@@ -937,7 +937,7 @@ class TestNewSpeciesPresence:
             s.formula == "PbCl3-" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"PbCl3-(aq) не найден в staging.db"
+        assert found, "PbCl3-(aq) не найден в staging.db"
 
     def test_pbcl4_2_aq_exists(self, agent_staging):
         """Проверка наличия PbCl4-2(aq) в БД."""
@@ -946,7 +946,7 @@ class TestNewSpeciesPresence:
             s.formula == "PbCl4-2" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"PbCl4-2(aq) не найден в staging.db"
+        assert found, "PbCl4-2(aq) не найден в staging.db"
 
     def test_pbco3_aq_exists(self, agent_staging):
         """Проверка наличия PbCO3(aq) в БД."""
@@ -955,7 +955,7 @@ class TestNewSpeciesPresence:
             s.formula == "PbCO3" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"PbCO3(aq) не найден в staging.db"
+        assert found, "PbCO3(aq) не найден в staging.db"
 
     def test_pb_co3_2_2_aq_exists(self, agent_staging):
         """Проверка наличия Pb(CO3)2-2(aq) в БД."""
@@ -964,7 +964,7 @@ class TestNewSpeciesPresence:
             s.formula == "Pb(CO3)2-2" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"Pb(CO3)2-2(aq) не найден в staging.db"
+        assert found, "Pb(CO3)2-2(aq) не найден в staging.db"
 
     def test_pbhco3_aq_exists(self, agent_staging):
         """Проверка наличия PbHCO3+(aq) в БД."""
@@ -973,7 +973,7 @@ class TestNewSpeciesPresence:
             s.formula == "PbHCO3+" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"PbHCO3+(aq) не найден в staging.db"
+        assert found, "PbHCO3+(aq) не найден в staging.db"
 
     def test_pbso4_aq_exists(self, agent_staging):
         """Проверка наличия PbSO4(aq) в БД."""
@@ -982,7 +982,7 @@ class TestNewSpeciesPresence:
             s.formula == "PbSO4" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"PbSO4(aq) не найден в staging.db"
+        assert found, "PbSO4(aq) не найден в staging.db"
 
     def test_pb_so4_2_2_aq_exists(self, agent_staging):
         """Проверка наличия Pb(SO4)2-2(aq) в БД."""
@@ -991,7 +991,7 @@ class TestNewSpeciesPresence:
             s.formula == "Pb(SO4)2-2" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"Pb(SO4)2-2(aq) не найден в staging.db"
+        assert found, "Pb(SO4)2-2(aq) не найден в staging.db"
 
     def test_pb_hs_2_aq_exists(self, agent_staging):
         """Проверка наличия Pb(HS)2(aq) в БД."""
@@ -1000,7 +1000,7 @@ class TestNewSpeciesPresence:
             s.formula == "Pb(HS)2" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"Pb(HS)2(aq) не найден в staging.db"
+        assert found, "Pb(HS)2(aq) не найден в staging.db"
 
     def test_pb_hs_3_aq_exists(self, agent_staging):
         """Проверка наличия Pb(HS)3-(aq) в БД."""
@@ -1009,7 +1009,7 @@ class TestNewSpeciesPresence:
             s.formula == "Pb(HS)3-" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"Pb(HS)3-(aq) не найден в staging.db"
+        assert found, "Pb(HS)3-(aq) не найден в staging.db"
 
     def test_pbno3_aq_exists(self, agent_staging):
         """Проверка наличия PbNO3+(aq) в БД."""
@@ -1018,7 +1018,7 @@ class TestNewSpeciesPresence:
             s.formula == "PbNO3+" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"PbNO3+(aq) не найден в staging.db"
+        assert found, "PbNO3+(aq) не найден в staging.db"
 
     def test_pbbr_aq_exists(self, agent_staging):
         """Проверка наличия PbBr+(aq) в БД."""
@@ -1027,7 +1027,7 @@ class TestNewSpeciesPresence:
             s.formula == "PbBr+" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"PbBr+(aq) не найден в staging.db"
+        assert found, "PbBr+(aq) не найден в staging.db"
 
     def test_pbbr2_aq_exists(self, agent_staging):
         """Проверка наличия PbBr2(aq) в БД."""
@@ -1036,7 +1036,7 @@ class TestNewSpeciesPresence:
             s.formula == "PbBr2" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"PbBr2(aq) не найден в staging.db"
+        assert found, "PbBr2(aq) не найден в staging.db"
 
     def test_pbf_aq_exists(self, agent_staging):
         """Проверка наличия PbF+(aq) в БД."""
@@ -1045,7 +1045,7 @@ class TestNewSpeciesPresence:
             s.formula == "PbF+" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"PbF+(aq) не найден в staging.db"
+        assert found, "PbF+(aq) не найден в staging.db"
 
     def test_pbf2_aq_exists(self, agent_staging):
         """Проверка наличия PbF2(aq) в БД."""
@@ -1054,7 +1054,7 @@ class TestNewSpeciesPresence:
             s.formula == "PbF2" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"PbF2(aq) не найден в staging.db"
+        assert found, "PbF2(aq) не найден в staging.db"
 
     def test_pbf3_aq_exists(self, agent_staging):
         """Проверка наличия PbF3-(aq) в БД."""
@@ -1063,7 +1063,7 @@ class TestNewSpeciesPresence:
             s.formula == "PbF3-" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"PbF3-(aq) не найден в staging.db"
+        assert found, "PbF3-(aq) не найден в staging.db"
 
     def test_pbf4_2_aq_exists(self, agent_staging):
         """Проверка наличия PbF4-2(aq) в БД."""
@@ -1072,7 +1072,7 @@ class TestNewSpeciesPresence:
             s.formula == "PbF4-2" and s.phase == "aq"
             for s in db.species
         )
-        assert found, f"PbF4-2(aq) не найден в staging.db"
+        assert found, "PbF4-2(aq) не найден в staging.db"
 
 
 class TestNewSpeciesReactions:

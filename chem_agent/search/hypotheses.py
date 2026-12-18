@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from ..energy.database import Species, ThermoDB
+from ..energy.database import Species
 from ..parser.formula import Composition, parse_formula
 from ..parser.naming import salt_decomposition
 from ..parser.elements import is_metal
@@ -179,7 +179,6 @@ def build_system(db_species: list[Species], reagents: list[Reagent], *, T: float
         excluded[reason] = excluded.get(reason, 0) + 1
         return False
 
-    from .rules import RuleContext
     organic_reagents = [r for r in active if RuleContext.is_organic(r.comp)]  # с солями органических кислот
     hydroxide_metals: dict[str, set] = {}
     AMMINE_METALS = ("Cu", "Zn", "Ni", "Co", "Ag", "Cd", "Hg")

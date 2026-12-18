@@ -1,6 +1,5 @@
 """Тесты динамики состава камер при электролизе."""
 from __future__ import annotations
-import pytest
 from chem_agent.agent import Agent
 
 def test_nacl_electrolysis_dynamics():

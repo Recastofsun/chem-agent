@@ -4,7 +4,6 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from chem_agent.agent import Agent
-import json
 
 agent = Agent(offline=True)
 
@@ -102,8 +101,7 @@ def traced_run_cell(req, warnings):
         
         concentrations = {s.formula: float(n_eq_init[i]) / volume_L
                         for i, s in enumerate(sys_chamber.species) if float(n_eq_init[i]) > 1e-9}
-        
-        electrode_potential = U if side_name == "cathode" else 0.0
+
         dominant = select_dominant_reaction(
             agent.db, U=abs(side_potential), concentrations=concentrations, T=T, side=side_name
         )
@@ -327,7 +325,7 @@ def traced_run_cell(req, warnings):
         t += current_dt
         
         if step >= 3:
-            print(f"\n... (остальные шаги пропускаем)")
+            print("\n... (остальные шаги пропускаем)")
             break
     
     def summarize(moles_dict):
@@ -353,7 +351,7 @@ def traced_run_cell(req, warnings):
     print(f"\n{'='*80}")
     print(f"ФИНАЛ: Cl2_анод = {moles_anode.get('Cl2', 0.0):.6e}")
     print(f"ФИНАЛ: Cu_катод = {moles_cathode.get('Cu', 0.0):.6e}")
-    print(f"ОЖИДАЛОСЬ: ~0.0187")
+    print("ОЖИДАЛОСЬ: ~0.0187")
     print(f"{'='*80}")
     
     return {

@@ -7,7 +7,6 @@
 - Закон Фарадея должен применяться к состоянию ДО равновесия, а не ПОСЛЕ
 """
 import pytest
-import numpy as np
 from chem_agent.agent import Agent
 
 F = 96485.332  # Постоянная Фарадея

@@ -5,7 +5,6 @@ from chem_agent.storage.history import HistoryDB
 @pytest.fixture
 def temp_db(tmp_path):
     """Создаем временную БД для тестов, чтобы не трогать реальную историю пользователя."""
-    test_db_path = tmp_path / "test_history.db"
     with patch("chem_agent.storage.history.get_appdata_dir", return_value=tmp_path):
         db = HistoryDB()
         yield db

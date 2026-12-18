@@ -186,7 +186,6 @@ class _Barrier:
 
 def _initial_lambda(p: EqProblem, g: np.ndarray) -> np.ndarray:
     A = p.A
-    atoms = np.abs(A).sum(axis=1)
     is_charge = np.zeros(A.shape[1], dtype=bool)
     if p.charge_col is not None:
         is_charge[p.charge_col] = True
@@ -219,7 +218,6 @@ def _center(bar: _Barrier, lam, t, max_iter=150, tol=1e-7):
     it = 0
     for it in range(max_iter):
         grad, H = bar.grad_hess(lam, t, s)
-        m = len(lam)
         d = np.abs(np.diag(H))
         d = 1.0 / np.sqrt(np.where(d > 1e-300, d, 1e-300))
         Hs = H * d[:, None] * d[None, :]

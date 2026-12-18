@@ -58,7 +58,7 @@ def main():
     # Удаляем старую БД
     if DB_PATH.exists():
         DB_PATH.unlink()
-        print(f"🗑️  Удалена старая pitzer.db")
+        print("🗑️  Удалена старая pitzer.db")
     
     con = sqlite3.connect(str(DB_PATH))
     cur = con.cursor()
@@ -133,7 +133,7 @@ def main():
     
     # Статистика
     total = cur.execute("SELECT count(*) FROM parameters").fetchone()[0]
-    print(f"✅ pitzer.db создан:")
+    print("✅ pitzer.db создан:")
     print(f"   Всего пар: {total}")
     print(f"   Проверенных (validated=true): {validated_count}")
     print(f"   Требуют проверки (validated=false): {unvalidated_count}")

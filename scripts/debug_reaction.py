@@ -38,7 +38,7 @@ def debug_reaction(r_id: str):
         "options": {"accuracy": "fast", "include_uncertainty": False}
     }
     
-    print(f"\n🔬 Запуск модели...")
+    print("\n🔬 Запуск модели...")
     result = agent.predict(request=request)
     data = result.data
     
@@ -46,13 +46,13 @@ def debug_reaction(r_id: str):
         print(f"❌ Ошибка: {data.get('message')}")
         return
     
-    print(f"\n📊 Результаты:")
+    print("\n📊 Результаты:")
     print(f"   Статус: {data.get('status')}")
     print(f"   Реакция идет: {data.get('reaction_occurred')}")
     
     products = data.get("products", [])
     if products:
-        print(f"\n   Продукты (топ-5):")
+        print("\n   Продукты (топ-5):")
         for i, p in enumerate(products[:5], 1):
             print(f"      {i}. {p['formula']}: {p['moles']:.4g} моль")
     

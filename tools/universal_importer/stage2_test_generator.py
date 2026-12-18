@@ -1,7 +1,6 @@
 """Stage 2: Генерация тестов на основе manifest.json (W-26)."""
 import json
 from pathlib import Path
-from typing import Optional
 
 
 class TestGenerator:
@@ -64,16 +63,15 @@ class TestGenerator:
         for i, species in enumerate(new_species):
             formula = species["formula"]
             phase = species["phase"]
-            dGf = species["dGf"]
-            
+
             test_name = f"test_{self._sanitize_formula(formula)}_{phase}_exists"
             lines.append(f'    def {test_name}(self, agent_staging):')
             lines.append(f'        """Проверка наличия {formula}({phase}) в БД."""')
-            lines.append(f'        db = agent_staging.db')
-            lines.append(f'        found = any(')
+            lines.append('        db = agent_staging.db')
+            lines.append('        found = any(')
             lines.append(f'            s.formula == "{formula}" and s.phase == "{phase}"')
-            lines.append(f'            for s in db.species')
-            lines.append(f'        )')
+            lines.append('            for s in db.species')
+            lines.append('        )')
             lines.append(f'        assert found, f"{formula}({phase}) не найден в staging.db"')
             lines.append('')
             stats["unit_tests"] += 1
@@ -121,8 +119,8 @@ class TestGenerator:
             test_name = f"test_{element.lower()}_precipitation"
             lines.append(f'    def {test_name}(self, agent_staging):')
             lines.append(f'        """Проверка осаждения {element} из раствора."""')
-            lines.append(f'        # TODO: Реализовать тест на основе реакций')
-            lines.append(f'        pass')
+            lines.append('        # TODO: Реализовать тест на основе реакций')
+            lines.append('        pass')
             lines.append('')
             stats["chemical_tests"] += 1
         
@@ -161,13 +159,19 @@ class TestGenerator:
         sanitized = re.sub(r'_+', '_', sanitized)
         # Удаляем подчеркивания в начале и конце
         sanitized = sanitized.strip('_')
+        # Заряд не должен теряться: без этого FeSO4+ и FeSO4, CuCl2- и CuCl2
+        # получали одинаковое имя теста, и второй def молча затирал первый
+        # (F811 в ruff, три пары дублей в test_generated_imports.py).
+        charge = re.search(r'([+-])(\d*)$', formula)
+        if charge:
+            kind = '_cation' if charge.group(1) == '+' else '_anion'
+            sanitized += kind + charge.group(2)
         return sanitized.lower()
 
 
 def main():
     """Точка входа для генерации тестов."""
     from pathlib import Path
-    import sys
     
     ROOT = Path(__file__).resolve().parent.parent.parent
     
